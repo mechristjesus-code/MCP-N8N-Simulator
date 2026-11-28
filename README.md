@@ -57,9 +57,13 @@ The audit maps only a small known subset, flags potentially external/code-execut
 - [Release history](docs/RELEASE_HISTORY.md)
 - [Release source status](docs/RELEASE_STATUS.md)
 - [Compatibility matrix](docs/COMPATIBILITY.md)
+- [Canonical workflow contract](docs/WORKFLOW_CONTRACT.md)
+- [Canonical workflow JSON Schema](schemas/workflow-v1.schema.json)
 - [Roadmap](docs/ROADMAP.md)
 - [Import audit](docs/IMPORT_AUDIT.md)
 - [Security policy](SECURITY.md)
 - [Contributing](CONTRIBUTING.md)
 
 The repository includes `scripts/import_v07_archive.sh`, a checksum-verified Termux helper that extracts the recovered 35-file v0.7 ZIP into `releases/v0.7/project/`, runs its tests, and asks before creating a local commit. It never pushes automatically. The archive itself and extracted source files are still not committed here. The v0.9 snapshot is not yet wired into the root v1.1 application.
+
+The proposed canonical workflow contract now defines the editor/runtime data boundary. It is a specification only: the v0.7 adapter, cross-version conversion tests, and live editor-to-runtime integration are not yet implemented.
