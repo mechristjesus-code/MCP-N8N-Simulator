@@ -1,0 +1,51 @@
+{
+  "schema_version": "1.0",
+  "id": "local-greeting",
+  "name": "Local greeting",
+  "start": "start",
+  "nodes": [
+    {
+      "id": "start",
+      "name": "Start",
+      "type": "trigger",
+      "params": {
+        "payload": {
+          "message": "hello"
+        }
+      }
+    },
+    {
+      "id": "prepare",
+      "name": "Prepare greeting",
+      "type": "set",
+      "params": {
+        "values": {
+          "greeting": "Hello from the local simulator"
+        }
+      }
+    },
+    {
+      "id": "preview",
+      "name": "Preview HTTP response",
+      "type": "http_mock",
+      "params": {
+        "status": 200,
+        "response": {
+          "preview": "This is simulated; no request is sent"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "start": [{"to": "prepare"}],
+    "prepare": [{"to": "preview"}]
+  },
+  "ui": {
+    "nodes": {
+      "start": {"x": 80, "y": 120},
+      "prepare": {"x": 340, "y": 120},
+      "preview": {"x": 600, "y": 120}
+    }
+  },
+  "metadata": {"source": "local-example"}
+}

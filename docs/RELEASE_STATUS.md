@@ -11,7 +11,7 @@ Last updated: 2026-11-28
 | v0.8 | Unavailable | Original source archive was not found; only historical feature/provenance notes exist. |
 | v0.9 | Source snapshot copied | DAG runtime, tests, CLI, package metadata, parallel-merge example and history directory are present under `releases/v0.9/project/`. |
 | v1.0 | Combined local archive recovered | Assembly record and separate release boundaries; not a unified runtime. |
-| v1.1 | Current root foundation | Conservative import auditor with custom-node classification, provisional v0.6/v0.7 adapter, checksum-pinned archive verifier, documentation, installer scaffold and root tests. |
+| v1.1 | Current root foundation plus local CLI MVP | Conservative import auditor, provisional v0.6/v0.7 adapter, checksum-pinned archive verifier, and local CLI for canonical validation, conversion, n8n audit, offline simulation, and local history. |
 
 ## v0.7 archive contents and boundary
 
@@ -25,7 +25,7 @@ The provisional adapter is calibrated against the separately recovered v0.6 edit
 
 The v0.9 runtime supports a defined node subset, explicit multi-input joins, IF/Switch routing, bounded retries, execution traces and JSONL history. HTTP and MCP nodes are simulation-only in this runtime. It does not make live HTTP or MCP calls.
 
-The v0.9 code remains an isolated historical release snapshot. It is not yet wired into the root v1.1 application, and it is not integrated with the v0.7 visual editor or MCP bridge.
+The v0.9 code remains an unchanged historical release snapshot, loaded by the root CLI through a simulation-only facade. The facade validates canonical input and redirects history to the root's ignored local storage path. It does not integrate the unavailable v0.7 visual editor or provide live MCP/network execution.
 
 ## Test commands
 
@@ -58,4 +58,4 @@ GitHub Actions is configured to run root tests and the v0.9 snapshot tests. A co
 3. Keep the v0.8 source gap explicit.
 4. Recalibrate the provisional adapter against the committed v0.7 editor source.
 5. Add cross-version import/export and execution contract tests.
-6. Only then promote shared runtime components into the root application.
+6. Expand the facade and cross-version tests only after the real v0.7 source is available; preserve the historical snapshots unchanged and keep parity claims limited to tested behavior.
