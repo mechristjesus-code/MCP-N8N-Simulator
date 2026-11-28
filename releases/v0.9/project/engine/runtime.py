@@ -123,7 +123,7 @@ def run(wf, mode='simulation', input_data=None, max_steps=500):
         for dst in _edges(wf,nid,branch): queue.append((dst,out))
     result={'run_id':run_id,'status':status,'mode':mode,'steps':steps,'outputs':outputs,'trace':trace}
     HISTORY.parent.mkdir(parents=True,exist_ok=True)
-    with HISTORY.open('a',encoding='utf-8') as f: f.write(json.dumps(result,ensure_ascii=False)+'\\n')
+    with HISTORY.open('a',encoding='utf-8') as f: f.write(json.dumps(result,ensure_ascii=False)+'\n')
     return result
 
 def history(limit=50):
