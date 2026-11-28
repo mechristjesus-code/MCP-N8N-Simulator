@@ -49,6 +49,10 @@ python -m engine.cli history --limit 10
 
 See [Local-first MVP](docs/LOCAL_MVP.md) for command behavior, the local history location, and current feature limits. Do not use credentials or private production payloads in workflows or simulation inputs.
 
+## Run as a local MCP server
+
+Install the optional MCP SDK with `python -m pip install -r requirements-mcp.txt`, then configure your MCP host to start `python -m engine.mcp_server` from the repository root. The server uses local stdio only; its `mcp_tool` workflow nodes remain simulated and no network or live tool calls are made. See [MCP server setup and safety limits](docs/MCP_SERVER.md) for host configuration, exposed tools, protocol tests, and history privacy.
+
 ## Verify the v0.7 archive
 
 ```bash
