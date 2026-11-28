@@ -49,7 +49,7 @@ Anything else is a diagnostic, not a silent guess.
 | `code`, `function`, `executeCommand`, `ssh`, `shell` | none | Rejected with `CODE_NODE_UNSUPPORTED`; never mapped to `noop`. |
 | anything else | none | Rejected with `UNSUPPORTED_NODE_TYPE`; never mapped to `noop`. |
 
-`adapt_v07_workflow(..., extra_aliases={"vendor.node": "set"})` maps an additional type explicitly. An alias that points at an unknown canonical type is itself an error.
+`adapt_v07_workflow(..., extra_aliases={"vendor.node": "set"})` maps an otherwise-unsupported vendor type explicitly. Custom aliases do not override built-in mappings, and code-capable source types remain blocked even when an alias is supplied for them. Alias values must be supported canonical types; malformed or ambiguous matches produce `CUSTOM_ALIAS_INVALID` instead of raising an exception.
 
 ## Branch routing
 
@@ -82,7 +82,7 @@ Every finding carries `code`, `severity` (`error`, `warning`, `info`), `message`
 | `DUPLICATE_NODE_ID` | error | A later node repeats an id and was dropped. |
 | `UNSUPPORTED_NODE_TYPE` | error | No mapping exists; never mapped to `noop`. |
 | `CODE_NODE_UNSUPPORTED` | error | Code/command node rejected. |
-| `CUSTOM_ALIAS_INVALID` | error | An explicit alias targets an unknown canonical type. |
+| `CUSTOM_ALIAS_INVALID` | error | A custom alias mapping is malformed, ambiguous, or targets an unsupported canonical type. |
 | `NO_SUPPORTED_NODES` | error | Nothing in the document could be represented. |
 | `ADAPTER_OUTPUT_INVALID` | error | Internal self-check failed; the output violates canonical v1. |
 | `NODE_SEMANTICS_REDUCED` | warning | A node is representable only with different semantics (for example `timestamp`). |
