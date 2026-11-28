@@ -4,17 +4,17 @@
 
 This repository is being populated in staged releases. The current **v1.1 foundation** adds a conservative n8n workflow import auditor with custom-node classification, a provisional v0.7 editor adapter, a checksum-pinned archive verifier, Termux installer scaffold, compatibility documentation, and automated tests. The recovered v0.9 DAG runtime, its tests, CLI, example workflow, and package metadata are committed under `releases/v0.9/project/`.
 
-The recovered v0.7 visual editor/MCP source ZIP has been integrity-checked locally and its exact inventory and SHA-256 are recorded under `releases/v0.7/README.md`. **The v0.7 source archive and individual source files are not yet committed to this repository.** This distinction is intentional and will remain until GitHub confirms the files are present.
+The expected v0.7 source ZIP hash and 35-file inventory are recorded under `releases/v0.7/README.md`. **The ZIP and extracted source are not present in this checkout or committed to GitHub.** A checksum entry documents the expected bytes; it is not proof that the archive is available here.
 
 This is an independent simulator, not n8n itself and not full n8n feature parity.
 
 ## Current release line
 
-- **v0.1-v0.6:** historical milestones documented in [Release history](docs/RELEASE_HISTORY.md); original standalone snapshots are not currently recovered.
-- **v0.7:** recovered 35-file visual editor/MCP source archive; 27 tests passed; archive currently local only.
+- **v0.1-v0.6:** historical milestones documented in [Release history](docs/RELEASE_HISTORY.md). ZIPs for v0.2 and v0.4-v0.6 are tracked under `archives/`; v0.1 and v0.3 ZIPs are listed by checksum but are not present here.
+- **v0.7:** expected 35-file visual editor/MCP source archive; a prior recovery report records 27 passing tests. The ZIP is not tracked in GitHub and is not available in this checkout for verification.
 - **v0.8:** original source archive unavailable; historical feature/provenance notes only.
 - **v0.9:** recovered runtime snapshot under `releases/v0.9/`; deterministic multi-input DAG runtime, bounded retries, simulation nodes, JSONL history, CLI, tests and example. It remains isolated from the v0.7 editor/MCP prototype.
-- **v1.0:** combined local archive preserved the above releases without claiming they were integrated.
+- **v1.0:** combined archive is listed in the recovered checksum manifest but is not tracked in GitHub or available in this checkout; its existence does not mean the releases are integrated.
 - **v1.1 GitHub foundation:** conservative import audit, provisional v0.7-to-v1 adapter, archive verifier, documentation, safe installer scaffold and tests. Runtime/UI integration remains future work.
 
 ## Quick start (Termux)
@@ -79,8 +79,6 @@ The audit maps only a small known subset, flags potentially external/code-execut
 `scripts/import_v07_archive.sh` is now a thin Termux wrapper around `scripts/verify_v07_archive.py`. The verifier checks the recorded checksum and 35-file manifest, extracts into `releases/v0.7/project/` only after every check passes, can run the recovered tests, and asks before creating a local commit. It never pushes automatically. The archive itself and extracted source files are still not committed here. The v0.9 snapshot is not yet wired into the root v1.1 application.
 
 The canonical workflow contract defines the editor/runtime data boundary. A provisional adapter now implements the v0.6/v0.7 editor conversion, branch-label routing, layout preservation, secret stripping and a v0.9 runtime projection, with conversion tests running on recovered v0.6 fixtures and synthetic cases. It has **not** been verified against the real v0.7 source, and live editor-to-runtime integration is still not implemented.
-
-Worked for 24s
 
 ### MCP-N8N-Simulator — Complete Project Outline
 
@@ -285,7 +283,7 @@ This folder preserves older release packages.
 
 The checksum file allows the original archive bytes to be compared with the expected SHA-256 fingerprints.
 
-Important repository finding: the current GitHub tree contains only four ZIP binaries in this directory: v0.2, v0.4, v0.5, and v0.6. It does not yet contain all ten archives listed in the recovered transfer manifest.
+The current GitHub tree contains only four ZIP binaries here: v0.2, v0.4, v0.5, and v0.6. The manifest names ten individual ZIPs, but v0.1, v0.3, both v0.7 archives, v0.9, and v1.0 are not currently present. The separate combined transfer bundle is not tracked either. A hash in a manifest is not a substitute for verifying and committing the matching ZIP.
 
 ### C. `docs/` — project knowledge and engineering specifications
 
@@ -542,10 +540,10 @@ The release history is important because these are separate development stages, 
 | v0.4    | Local persistence, save/open, validation                                          | ZIP present                                                             |
 | v0.5    | MCP protocol operations, server configuration, timeouts, approval                 | ZIP present                                                             |
 | v0.6    | MCP workflow nodes, per-call approval, preflight checks                           | ZIP present                                                             |
-| v0.7    | Consolidated visual editor, workflow engine, MCP client/server prototype          | Archive recovered locally; source not yet committed                     |
+| v0.7    | Consolidated visual editor, workflow engine, MCP client/server prototype          | Expected archive documented; ZIP not present in this checkout or GitHub |
 | v0.8    | Reliability, retries, error handling, failure records                             | Original archive unavailable                                            |
 | v0.9    | Separate deterministic DAG runtime                                                | Source present under releases/v0.9/project/                             |
-| v1.0    | Combined preservation of v0.7 and v0.9                                            | Combined archive recovered locally; not a unified runtime               |
+| v1.0    | Combined preservation of v0.7 and v0.9                                            | Expected archive documented; ZIP not present in this checkout or GitHub |
 | v1.1    | Import auditor, canonical schema, adapter, verifier, documentation                | Current root foundation                                                 |
 
 The key architectural distinction: v0.7 is the visual/MCP generation, v0.9 is the DAG runtime generation, and v1.1 is the integration foundation. The project has not yet merged all three into one finished application.
@@ -662,50 +660,47 @@ The installer creates a local Python virtual environment. It does not configure 
 | Full n8n compatibility              | Not implemented                           |
 | Original v0.8 source                | Missing                                   |
 
-### 8\. Important archive correction
+### 8. Archive status and Termux upload
 
-I want to make this especially clear because we have been working on uploading the historical files.
+The repository currently tracks ZIPs for v0.2 and v0.4-v0.6. The six other individual ZIPs named in `archives/SHA256SUMS-recovered.txt`—v0.1, v0.3, v0.7 source, the separate v0.7 package, v0.9, and v1.0 combined—are not available in this checkout. The combined transfer bundle is also absent here. v0.8 was not recovered. The v0.9 source directory is present, but it is not a substitute for the original v0.9 ZIP.
 
-The GitHub tree currently shows these four actual ZIPs:
+The root helper `upload_all_releases.sh` expects **all ten individual ZIPs plus the combined transfer bundle**, with their exact pinned hashes, inside one source directory. It refuses to proceed if any file is missing or has a different hash. Do not run it with a partial set or change the expected hashes to bypass a failure.
 
-* v0.2
+On the Android device that has `MCP-N8N-Simulator-Recovered-Releases-v0.1-to-v1.0.zip` in Downloads, run:
 
-* v0.4
+```bash
+pkg install git python coreutils unzip -y
+termux-setup-storage
 
-* v0.5
+cd ~/storage/downloads
+mkdir -p mcp-n8n-archives
+unzip -o MCP-N8N-Simulator-Recovered-Releases-v0.1-to-v1.0.zip \
+  -d mcp-n8n-archives
+cp MCP-N8N-Simulator-Recovered-Releases-v0.1-to-v1.0.zip \
+  mcp-n8n-archives/
 
-* v0.6
+# These should list ten version ZIPs plus the bundle at the folder root.
+find mcp-n8n-archives -maxdepth 1 -type f -name '*.zip' -print
+# If this lists ZIPs, they are nested; copy the ten version ZIPs to the root.
+find mcp-n8n-archives -mindepth 2 -type f -name '*.zip' -print
 
-The following are not currently visible as ZIP binaries in the repository tree:
+git clone https://github.com/mechristjesus-code/MCP-N8N-Simulator.git
+cd MCP-N8N-Simulator
+git switch main
+git pull --ff-only origin main
+bash upload_all_releases.sh \
+  ~/storage/downloads/mcp-n8n-archives
+```
 
-* v0.1
+If the `find` output shows the ten release ZIPs inside an extra subfolder, copy those ten files into the top level of `mcp-n8n-archives` before running the helper; it looks for each filename directly in the supplied source directory. The helper verifies checksums and ZIP integrity, creates a local commit, and then asks whether to push. Review its output before answering. If you decline the push, the local commit remains and can be pushed later with `git push origin main`. After the push, confirm the ZIP binaries appear in the GitHub `archives/` tree before changing this inventory to say they are present.
 
-* v0.3
+This upload must be run on the device that can read the Android Downloads folder. The current cloud checkout cannot see that folder or the combined bundle, so it cannot perform the missing-archive upload itself.
 
-* v0.7 source
+### 9. Recommended next development sequence
 
-* v0.9 archive
+Keep historical source snapshots intact and integrate in stages:
 
-* v1.0 combined archive
-
-* Recovered releases transfer bundle
-
-The v0.9 source directory is present, but that is not the same thing as having the original v0.9 ZIP in `archives/`.
-
-The checksum manifest and recovery documentation are not substitutes for the binary archives.
-
-### 9\. Recommended next development sequence
-
-I recommend keeping the historical source snapshots intact and building the integration in stages.
-
-* Complete historical archive preservation
-
-    Get all recovered ZIPs and the combined bundle into `archives/`. Keep v0.8 explicitly marked missing.
-
-* Import the complete v0.7 source
-
-    Extract and verify the actual 35 files. Commit them under `releases/v0.7/project/` without changing their original behavior.
-
-* Test the real editor adapter
-
-    Compare the actual v0.7 editor's saved workflow format against the 
+1. Complete historical archive preservation using the checksum-pinned Termux procedure above; keep v0.8 explicitly marked missing.
+2. Import the complete v0.7 source by verifying the actual 35 files, then commit them under `releases/v0.7/project/` without changing their original behavior.
+3. Test the adapter against real v0.7 saved workflows, including branch routes, node parameters, layout, and secret handling. Add regression fixtures only after inspecting the verified source.
+4. Run the full root test suite and GitHub Actions checks before describing any integration as complete.
