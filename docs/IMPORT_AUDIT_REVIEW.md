@@ -30,7 +30,7 @@ The original code was correct never to copy credential values. That behavior is 
 |---|---|
 | `classify_node_type()` | Extracts npm package, short name, namespace (`base`, `core`, `community`, `unknown`) and a risk level with reasons. |
 | New statuses | `custom_unverified` and `reviewed_custom` are distinct from `unsupported` and `manual_review_required`. |
-| `custom_registry` | Exact custom types can be deliberately mapped to a canonical type; the node reports `mapped_by: "registry"`. |
+| `custom_registry` | Exact custom types can be deliberately mapped to a canonical type; targets must belong to `NODE_TYPES`, and malformed containers or targets fail closed. |
 | `allowlist` | Exact custom types can be marked reviewed without claiming a mapping. |
 | `strict_custom` | Turns unreviewed custom nodes into errors for CI use. |
 | Parameter profiling | Reports key names and `code_execution`, `network_access`, `filesystem_access`, `credential_reference` flags without values. |
@@ -55,7 +55,7 @@ The original code was correct never to copy credential values. That behavior is 
 5. **Detect literal secrets by value pattern**, not only by key name: bearer tokens, private-key blocks, long base64 blobs in URL-like fields. Report the location, never the value.
 6. **Hash credential references.** If a credential id must be surfaced for de-duplication, hash it with a local salt rather than printing the id.
 7. **Fuzz the audit.** Randomized/property tests with deeply nested dicts, huge strings, non-string keys and cyclic-free pathological structures are still needed beyond the deterministic budget tests.
-8. **CLI gate.** A `python -m engine.import_audit --strict-custom` entry point with a non-zero exit code would make the audit usable in pre-commit and CI without custom glue.
+8. **CLI gate.** An audit CLI with a non-zero exit code makes the check usable in pre-commit and CI. Implemented in open PR #2 as `audit-n8n --strict-custom`; PR #2 is not yet merged.
 
 ### P2 — supply chain
 

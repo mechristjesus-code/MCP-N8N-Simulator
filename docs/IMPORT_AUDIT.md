@@ -48,8 +48,9 @@ report = audit_n8n_workflow(
 )
 ```
 
-- `custom_registry` maps an exact node type to a canonical type. The node becomes `supported_subset` with `mapped_by: "registry"`.
-- `allowlist` marks an exact custom type as `reviewed_custom` without claiming it can run.
+- `custom_registry` maps an exact node type to a canonical type from the simulator's `NODE_TYPES` set. The node becomes `supported_subset` with `mapped_by: "registry"`; unknown targets are rejected and leave the node unmapped.
+- `allowlist` must be a set (or frozenset) of exact type strings. It marks an exact custom type as `reviewed_custom` without claiming it can run.
+- Malformed registry or allowlist containers are reported as audit errors rather than being trusted or causing an exception.
 - `strict_custom=True` turns any unreviewed custom node into an error, which makes the audit usable as a CI gate.
 
 ## Report shape

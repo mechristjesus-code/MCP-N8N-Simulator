@@ -13,6 +13,8 @@ from __future__ import annotations
 import re
 from itertools import islice
 
+from .canonical import NODE_TYPES
+
 AUDIT_VERSION = "3"
 
 SUPPORTED = {
@@ -365,8 +367,22 @@ def audit_n8n_workflow(
             "summary": {},
         }
 
-    registry = custom_registry or {}
-    reviewed = allowlist or set()
+    if custom_registry is None:
+        registry = {}
+    elif isinstance(custom_registry, dict):
+        registry = custom_registry
+    else:
+        registry = {}
+        errors.append("custom_registry must be an object mapping node types to canonical types")
+
+    if allowlist is None:
+        reviewed = set()
+    elif isinstance(allowlist, (set, frozenset)):
+        reviewed = allowlist
+    else:
+        reviewed = set()
+        errors.append("allowlist must be a set of exact custom node type strings")
+
     packages: dict[str, dict] = {}
     seen: set[str] = set()
 
@@ -410,9 +426,17 @@ def audit_n8n_workflow(
             status = "supported_subset"
             mapped = SUPPORTED[kind]
         elif isinstance(kind, str) and kind in registry:
-            status = "supported_subset"
-            mapped = registry[kind]
-            mapped_by = "registry"
+            target = registry[kind]
+            if isinstance(target, str) and target in NODE_TYPES:
+                status = "supported_subset"
+                mapped = target
+                mapped_by = "registry"
+            else:
+                status = "custom_unverified" if classification["is_custom"] else "unsupported"
+                errors.append(
+                    f"{name}: custom registry target for {kind!r} is not a supported canonical type"
+                )
+                warnings.append(f"{name}: invalid custom registry mapping; node remains unmapped")
         elif isinstance(kind, str) and kind in REVIEW_REQUIRED:
             status = "manual_review_required"
             warnings.append(f"{name}: {kind} may cause external effects or execute arbitrary code")

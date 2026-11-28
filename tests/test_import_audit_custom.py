@@ -98,6 +98,28 @@ class CustomAuditTests(unittest.TestCase):
         self.assertEqual(node["mapped_by"], "registry")
         self.assertEqual(result["summary"]["supported"], 2)
 
+    def test_registry_rejects_noncanonical_target(self):
+        result = audit_n8n_workflow(
+            self.document(), custom_registry={"n8n-nodes-acme.crmContact": "execute"}
+        )
+        node = result["nodes"][1]
+        self.assertFalse(result["valid"])
+        self.assertEqual(node["status"], "custom_unverified")
+        self.assertIsNone(node["mapped_type"])
+        self.assertIsNone(node["mapped_by"])
+        self.assertTrue(any("not a supported canonical type" in e for e in result["errors"]))
+
+    def test_malformed_registry_and_allowlist_are_reported_not_crashed(self):
+        result = audit_n8n_workflow(
+            self.document(),
+            custom_registry=["n8n-nodes-acme.crmContact"],
+            allowlist=["n8n-nodes-acme.crmContact"],
+        )
+        self.assertFalse(result["valid"])
+        self.assertTrue(any("custom_registry must be an object" in e for e in result["errors"]))
+        self.assertTrue(any("allowlist must be a set" in e for e in result["errors"]))
+        self.assertEqual(result["nodes"][1]["status"], "custom_unverified")
+
     def test_allowlist_marks_reviewed_without_mapping(self):
         result = audit_n8n_workflow(
             self.document(), allowlist={"n8n-nodes-acme.crmContact"}
