@@ -62,4 +62,4 @@ The audit maps only a small known subset, flags potentially external/code-execut
 - [Security policy](SECURITY.md)
 - [Contributing](CONTRIBUTING.md)
 
-The next integration milestone is to commit the complete v0.7 source archive or its 35 extracted files under `releases/v0.7/`, then design and test a shared adapter. The v0.9 snapshot is not yet wired into the root v1.1 application.
+The repository includes `scripts/import_v07_archive.sh`, a checksum-verified Termux helper that extracts the recovered 35-file v0.7 ZIP into `releases/v0.7/project/`, runs its tests, and asks before creating a local commit. It never pushes automatically. The archive itself and extracted source files are still not committed here. The v0.9 snapshot is not yet wired into the root v1.1 application.
