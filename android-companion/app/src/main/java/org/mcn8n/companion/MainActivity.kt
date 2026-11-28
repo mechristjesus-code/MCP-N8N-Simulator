@@ -111,7 +111,7 @@ class MainActivity : Activity() {
             runTermuxCommand(listOf("scripts/run_mcp_bridge.sh", "--rotate-token"), background = true, operation = TermuxCommandResultReceiver.OP_ROTATE)
         })
         content.addView(actionButton("Start local MCP bridge") {
-            runTermuxCommand(listOf("scripts/run_mcp_bridge.sh", "--serve"), background = true, needsResult = false)
+            runTermuxCommand(listOf("scripts/run_mcp_bridge.sh", "--serve"), background = true)
             statusText.text = "Start requested in Termux. Connect after the bridge is running."
         })
         content.addView(actionButton("Stop local MCP bridge") {
