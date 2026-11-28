@@ -80,7 +80,11 @@ def run_tests(target: Path) -> int:
 
 
 def create_commit(target: Path, assume_yes: bool) -> int:
-    relative = target.relative_to(ROOT)
+    try:
+        relative = target.relative_to(ROOT)
+    except ValueError:
+        print("ERROR: target is outside the repository; no commit was created.")
+        return 1
     status = subprocess.run(
         ["git", "status", "--porcelain", str(relative)],
         cwd=str(ROOT),
@@ -191,7 +195,7 @@ def main(argv=None) -> int:
             print("\nRESULT: extraction succeeded but the recovered tests failed.")
             return 7
 
-    if args.commit:
+    if args.commit and not args.dry_run:
         code = create_commit(target, args.yes)
         if code != 0:
             return code
