@@ -83,3 +83,9 @@ A single wrapping directory is normalized when every member shares it and the ex
 ## Current status
 
 The v0.7 archive has not been uploaded to this repository yet. Running the verifier against any other archive fails at the checksum and size checks by design; use `--describe` to inventory those without enforcing the v0.7 pins.
+
+## Multi-archive upload preflight
+
+`scripts/archive_bundle.py` checks every manifest entry, ZIP CRC, existing archive destination, and optional destination-manifest conflict before writing archive files. Its default mode is check-only. The two upload wrappers call it with `--copy`; all source files are staged and reverified before any is published, and existing files are never replaced. The checksum manifest is added only if absent or byte-identical. A failure during source or destination preflight leaves the archive directory unchanged.
+
+The upload wrappers create a local commit only after successful verification and ask before pushing. They do not fetch, rebase, or synchronize the branch for you. Run them from a clean `main` checkout and review the staged changes before approving publication.

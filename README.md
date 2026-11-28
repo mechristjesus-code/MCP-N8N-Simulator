@@ -40,6 +40,8 @@ python3 scripts/verify_v07_archive.py MCP-N8N-Simulator-v0.7-source.zip --run-te
 
 The verifier checks the recorded SHA-256, byte size, 35-file manifest, ZIP integrity, path safety, symlinks and size limits before writing anything. Extraction is staged in a temporary directory and an existing target is never overwritten silently. It never pushes to a remote. Use `--describe` to inventory any other archive without enforcing the v0.7 pins.
 
+For release ZIP uploads, `scripts/archive_bundle.py` preflights the entire checksum-pinned set, ZIP integrity, destination conflicts, and any generated manifest before publishing files. The upload wrappers create a local commit and ask for confirmation before pushing; they never force-push. See [archive verification and upload safety](docs/ARCHIVE_VERIFICATION.md).
+
 ## Import audit example
 
 ```python
