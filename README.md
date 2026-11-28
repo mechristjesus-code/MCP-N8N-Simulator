@@ -51,6 +51,7 @@ The audit maps only a small known subset, flags potentially external/code-execut
 
 ## Documentation
 
+- [Release source status](docs/RELEASE_STATUS.md)
 - [Compatibility matrix](docs/COMPATIBILITY.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Import audit](docs/IMPORT_AUDIT.md)
