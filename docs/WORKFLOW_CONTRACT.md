@@ -1,6 +1,6 @@
 # Canonical workflow contract v1
 
-Status: **proposed integration contract** for the v0.7 editor and v0.9 DAG runtime. This document does not claim that the releases are already integrated.
+Status: **partially implemented integration contract**. The root CLI validates canonical workflows and simulates them through a facade to the preserved v0.9 DAG runtime. The v0.7 editor is unavailable in this checkout, and its adapter remains provisional; this is not a complete cross-release integration.
 
 ## Goals
 
@@ -53,7 +53,7 @@ A minimal workflow:
 
 ## Runtime node vocabulary
 
-The currently preserved v0.9 runtime recognizes: `trigger`, `set`, `if`, `switch`, `merge`, `collect`, `filter`, `split`, `http_mock`, `mcp_tool`, `fail`, and `noop`.
+The currently preserved v0.9 runtime recognizes: `trigger`, `set`, `if`, `switch`, `merge`, `collect`, `filter`, `split`, `http_mock`, `mcp_tool`, `fail`, and `noop`. The root local CLI reaches this runtime through a simulation-only facade; it does not alter the historical snapshot.
 
 This list is a version-specific supported subset, not a promise of full n8n compatibility. Unknown node types must produce an explicit unsupported-node diagnostic; they must not be silently converted to `noop`.
 

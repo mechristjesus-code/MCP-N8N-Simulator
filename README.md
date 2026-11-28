@@ -15,7 +15,7 @@ This is an independent simulator, not n8n itself and not full n8n feature parity
 - **v0.8:** original source archive unavailable; historical feature/provenance notes only.
 - **v0.9:** recovered runtime snapshot under `releases/v0.9/`; deterministic multi-input DAG runtime, bounded retries, simulation nodes, JSONL history, CLI, tests and example. It remains isolated from the v0.7 editor/MCP prototype.
 - **v1.0:** combined archive is listed in the recovered checksum manifest but is not tracked in GitHub or available in this checkout; its existence does not mean the releases are integrated.
-- **v1.1 GitHub foundation:** conservative import audit, provisional v0.7-to-v1 adapter, archive verifier, documentation, safe installer scaffold and tests. Runtime/UI integration remains future work.
+- **v1.1 GitHub foundation:** conservative import audit, provisional v0.7-to-v1 adapter, archive verifier, documentation, safe installer scaffold and tests. The local-first CLI MVP can convert supported editor files and simulate canonical workflows; a visual editor and broad node parity remain future work.
 
 ## Quick start (Termux)
 
@@ -30,6 +30,24 @@ python -m unittest discover -s tests -v
 ```
 
 The installer creates a local virtual environment and does not configure or contact remote services. If Termux cannot create a venv, install the Termux Python virtualenv support package and retry.
+
+## Try the local-first MVP
+
+From the repository root, use the CLI to validate, convert, audit, and simulate workflows. Simulation stays offline; the preserved HTTP and MCP nodes are mocks.
+
+```bash
+python -m engine.cli --help
+python -m engine.cli validate workflows/examples/greeting.json
+python -m engine.cli simulate workflows/examples/greeting.json
+python -m engine.cli simulate workflows/examples/greeting.json \
+  --input-file workflows/examples/input.json
+python -m engine.cli convert tests/fixtures/v07/v06_basic.json \
+  --output "$TMPDIR/canonical-workflow.json"
+python -m engine.cli audit-n8n tests/fixtures/v07/n8n_export_subset.json
+python -m engine.cli history --limit 10
+```
+
+See [Local-first MVP](docs/LOCAL_MVP.md) for command behavior, the local history location, and current feature limits. Do not use credentials or private production payloads in workflows or simulation inputs.
 
 ## Verify the v0.7 archive
 
@@ -68,6 +86,7 @@ The audit maps only a small known subset, flags potentially external/code-execut
 - [Compatibility matrix](docs/COMPATIBILITY.md)
 - [Canonical workflow contract](docs/WORKFLOW_CONTRACT.md)
 - [Canonical workflow JSON Schema](schemas/workflow-v1.schema.json)
+- [Local-first MVP](docs/LOCAL_MVP.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Import audit](docs/IMPORT_AUDIT.md)
 - [Import audit review and custom-node recommendations](docs/IMPORT_AUDIT_REVIEW.md)
@@ -76,9 +95,9 @@ The audit maps only a small known subset, flags potentially external/code-execut
 - [Security policy](SECURITY.md)
 - [Contributing](CONTRIBUTING.md)
 
-`scripts/import_v07_archive.sh` is now a thin Termux wrapper around `scripts/verify_v07_archive.py`. The verifier checks the recorded checksum and 35-file manifest, extracts into `releases/v0.7/project/` only after every check passes, can run the recovered tests, and asks before creating a local commit. It never pushes automatically. The archive itself and extracted source files are still not committed here. The v0.9 snapshot is not yet wired into the root v1.1 application.
+`scripts/import_v07_archive.sh` is now a thin Termux wrapper around `scripts/verify_v07_archive.py`. The verifier checks the recorded checksum and 35-file manifest, extracts into `releases/v0.7/project/` only after every check passes, can run the recovered tests, and asks before creating a local commit. It never pushes automatically. The archive itself and extracted source files are still not committed here. The local CLI reaches the preserved v0.9 runtime through a simulation-only facade; it does not modify the archived runtime source or provide a visual editor/live MCP bridge.
 
-The canonical workflow contract defines the editor/runtime data boundary. A provisional adapter now implements the v0.6/v0.7 editor conversion, branch-label routing, layout preservation, secret stripping and a v0.9 runtime projection, with conversion tests running on recovered v0.6 fixtures and synthetic cases. It has **not** been verified against the real v0.7 source, and live editor-to-runtime integration is still not implemented.
+The canonical workflow contract defines the editor/runtime data boundary. A provisional adapter now implements the v0.6/v0.7 editor conversion, branch-label routing, layout preservation, secret stripping and a v0.9 runtime projection, with conversion tests running on recovered v0.6 fixtures and synthetic cases. The CLI can convert a supported file and then simulate the canonical result, but the adapter has **not** been verified against the real v0.7 source and there is no interactive editor-to-runtime integration yet.
 
 ### MCP-N8N-Simulator — Complete Project Outline
 
