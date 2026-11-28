@@ -1,0 +1,11 @@
+{
+  "name": "Parallel paths and merge",
+  "start": "trigger",
+  "nodes": [
+    {"id":"trigger","type":"trigger","params":{"payload":{"message":"hello"}}},
+    {"id":"left","type":"set","params":{"values":{"path":"left"}}},
+    {"id":"right","type":"set","params":{"values":{"path":"right"}}},
+    {"id":"join","type":"merge"}
+  ],
+  "connections": {"trigger":["left","right"],"left":["join"],"right":["join"]}
+}
