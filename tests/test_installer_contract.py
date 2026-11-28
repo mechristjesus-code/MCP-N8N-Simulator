@@ -1,5 +1,7 @@
 import pathlib
+import os
 import subprocess
+import tempfile
 import unittest
 
 
@@ -15,6 +17,52 @@ class InstallerContractTests(unittest.TestCase):
             ["bash", "-n", str(INSTALLER)], capture_output=True, text=True
         )
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def _run_isolated_installer(self, *args):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            installer = root / "install.sh"
+            installer.write_text(INSTALLER.read_text())
+            (root / "VERSION").write_text("test\n")
+            (root / "requirements-mcp.txt").write_text("mcp[cli]>=2.3.0,<3.0\n")
+
+            fake_python = root / "fake-python"
+            fake_python.write_text(
+                """#!/usr/bin/env bash
+set -eu
+printf 'host:%s\\n' "$*" >> "$INSTALL_CALLS"
+if [[ "$1" == "-m" && "$2" == "venv" ]]; then
+  envdir="$3"
+  mkdir -p "$envdir/bin"
+  cat > "$envdir/bin/python" <<'PY'
+#!/usr/bin/env bash
+set -eu
+printf 'venv:%s\\n' "$*" >> "$INSTALL_CALLS"
+PY
+  chmod +x "$envdir/bin/python"
+fi
+"""
+            )
+            fake_python.chmod(0o755)
+
+            calls_file = root / "calls.log"
+            environment = os.environ.copy()
+            environment.update(
+                {
+                    "INSTALL_CALLS": str(calls_file),
+                    "PATH": f"/usr/bin:/bin:{environment.get('PATH', '')}",
+                    "PYTHON_BIN": str(fake_python),
+                }
+            )
+            result = subprocess.run(
+                ["bash", str(installer), *args],
+                cwd=root,
+                env=environment,
+                capture_output=True,
+                text=True,
+            )
+            calls = calls_file.read_text().splitlines() if calls_file.exists() else []
+            return result, calls
 
     def test_help_describes_networked_option(self):
         result = subprocess.run(
@@ -32,6 +80,22 @@ class InstallerContractTests(unittest.TestCase):
         self.assertNotIn("pip install", before_gate)
         self.assertIn("pip install -r requirements-mcp.txt", after_gate)
         self.assertNotIn("pip install --upgrade pip", script)
+
+    def test_default_install_creates_venv_without_invoking_pip(self):
+        result, calls = self._run_isolated_installer()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(calls, ["host:-m venv .venv"])
+
+    def test_mcp_option_invokes_only_the_declared_optional_install(self):
+        result, calls = self._run_isolated_installer("--mcp")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            calls,
+            [
+                "host:-m venv .venv",
+                "venv:-m pip install -r requirements-mcp.txt",
+            ],
+        )
 
 
 if __name__ == "__main__":
