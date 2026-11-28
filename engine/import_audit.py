@@ -1,8 +1,18 @@
-"""Conservative audit for n8n-style workflow JSON before import.
+"""Conservative, non-executing audit for n8n-style workflow JSON.
 
-This module does not execute imported workflows or migrate credentials.
+The audit maps only a small known subset, flags anything with external or code
+execution potential for manual review, and classifies community/custom node
+packages instead of pretending they are supported. It never copies parameter
+values or credential values into the report: only key names, package names and
+risk flags are returned.
+
+This module performs no I/O and no network access.
 """
 from __future__ import annotations
+
+import re
+
+AUDIT_VERSION = "2"
 
 SUPPORTED = {
     "n8n-nodes-base.manualTrigger": "trigger",
@@ -13,22 +23,320 @@ SUPPORTED = {
     "n8n-nodes-base.merge": "merge",
     "n8n-nodes-base.noOp": "noop",
 }
-REVIEW_REQUIRED = {"n8n-nodes-base.httpRequest", "n8n-nodes-base.webhook", "n8n-nodes-base.scheduleTrigger", "n8n-nodes-base.code"}
+
+REVIEW_REQUIRED = {
+    "n8n-nodes-base.httpRequest",
+    "n8n-nodes-base.webhook",
+    "n8n-nodes-base.scheduleTrigger",
+    "n8n-nodes-base.code",
+}
+
+BASE_PACKAGE = "n8n-nodes-base"
+CORE_SCOPE = "@n8n/"
+
+MAX_NODES = 2000
+MAX_PARAM_KEYS = 40
+MAX_DEPTH = 5
+
+_CODE_KEYS = frozenset(
+    {"code", "jscode", "functioncode", "pythoncode", "command", "script", "shell", "source"}
+)
+_NETWORK_KEYS = frozenset(
+    {
+        "url",
+        "uri",
+        "endpoint",
+        "host",
+        "hostname",
+        "baseurl",
+        "webhookurl",
+        "headers",
+        "headerparameters",
+        "queryparameters",
+        "authentication",
+        "proxy",
+        "certificate",
+    }
+)
+_FILE_KEYS = frozenset(
+    {"path", "filepath", "filename", "directory", "folder", "destination", "outputpath"}
+)
+_CREDENTIAL_KEYS = frozenset({"credentials", "authentication", "auth", "credential"})
+
+_CODE_TOKENS = frozenset(
+    {
+        "code",
+        "function",
+        "execute",
+        "exec",
+        "command",
+        "shell",
+        "script",
+        "python",
+        "javascript",
+        "eval",
+        "run",
+    }
+)
+_NETWORK_TOKENS = frozenset(
+    {
+        "http",
+        "request",
+        "webhook",
+        "graphql",
+        "ftp",
+        "ssh",
+        "smtp",
+        "email",
+        "slack",
+        "discord",
+        "telegram",
+        "twilio",
+        "aws",
+        "s3",
+        "gcs",
+        "azure",
+        "google",
+        "sheets",
+        "drive",
+        "notion",
+        "airtable",
+        "postgres",
+        "mysql",
+        "mongo",
+        "redis",
+        "kafka",
+        "amqp",
+        "mqtt",
+        "browser",
+        "scrape",
+        "crawler",
+    }
+)
+_TRIGGER_TOKENS = frozenset({"trigger", "schedule", "cron", "poll", "listen", "webhook"})
+_WRITE_TOKENS = frozenset(
+    {
+        "delete",
+        "remove",
+        "drop",
+        "truncate",
+        "write",
+        "upload",
+        "send",
+        "post",
+        "publish",
+        "deploy",
+        "update",
+        "create",
+    }
+)
+
+_RISK_RANK = {"low": 0, "medium": 1, "unverified": 1, "high": 2}
 
 
-def audit_n8n_workflow(document: object) -> dict:
-    """Return a non-executing import audit; never returns credential values."""
-    errors, warnings, nodes = [], [], []
+def _tokens(text: str) -> list[str]:
+    spaced = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", text)
+    return [token for token in re.split(r"[^a-z0-9]+", spaced.lower()) if token]
+
+
+def classify_node_type(kind: object) -> dict:
+    """Describe a node type string without trusting it.
+
+    Returns the npm package, the short node name, whether it comes from a
+    community package, and a coarse risk level derived from the type name.
+    """
+    info = {
+        "source_type": kind,
+        "package": None,
+        "short_name": None,
+        "namespace": "invalid",
+        "is_custom": False,
+        "risk": "unverified",
+        "reasons": [],
+    }
+    if not isinstance(kind, str) or not kind.strip():
+        info["reasons"].append("node type is missing or not a string")
+        return info
+
+    text = kind.strip()
+    package = None
+    short_name = text
+
+    if text.startswith(BASE_PACKAGE + "."):
+        package = BASE_PACKAGE
+        short_name = text[len(BASE_PACKAGE) + 1 :]
+        info["namespace"] = "base"
+    elif text.startswith(CORE_SCOPE):
+        package, _, short_name = text.partition(".")
+        info["namespace"] = "core"
+    elif text.startswith("@"):
+        package, _, short_name = text.partition(".")
+        info["namespace"] = "community"
+        info["is_custom"] = True
+    elif text.startswith("n8n-nodes-"):
+        package, _, short_name = text.partition(".")
+        info["namespace"] = "community"
+        info["is_custom"] = True
+    elif "." in text:
+        package, _, short_name = text.partition(".")
+        info["namespace"] = "unknown"
+        info["is_custom"] = True
+    else:
+        info["namespace"] = "unknown"
+
+    info["package"] = package or None
+    info["short_name"] = short_name or text
+
+    tokens = set(_tokens(package or "")) | set(_tokens(short_name))
+    if tokens & _CODE_TOKENS:
+        info["risk"] = "high"
+        info["reasons"].append("node type suggests code or command execution")
+    elif tokens & _WRITE_TOKENS:
+        info["risk"] = "high"
+        info["reasons"].append("node type suggests a write or destructive action")
+    elif tokens & _NETWORK_TOKENS:
+        info["risk"] = "medium"
+        info["reasons"].append("node type suggests an external service or network call")
+    elif tokens & _TRIGGER_TOKENS:
+        info["risk"] = "medium"
+        info["reasons"].append("node type suggests an unattended trigger")
+    elif info["namespace"] in {"base", "core"}:
+        info["risk"] = "low"
+    else:
+        info["reasons"].append("unrecognized package; semantics cannot be verified")
+
+    return info
+
+
+def _profile_parameters(item: dict) -> dict:
+    """Collect parameter key names and risk flags without copying values."""
+    keys: list[str] = []
+    flags: set[str] = set()
+    truncated = False
+
+    def walk(value, prefix: str, depth: int) -> None:
+        nonlocal truncated
+        if depth > MAX_DEPTH:
+            truncated = True
+            return
+        if isinstance(value, dict):
+            for key, child in value.items():
+                if not isinstance(key, str):
+                    continue
+                if len(keys) < MAX_PARAM_KEYS:
+                    keys.append(f"{prefix}{key}")
+                else:
+                    truncated = True
+                lowered = key.lower()
+                if lowered in _CODE_KEYS:
+                    flags.add("code_execution")
+                if lowered in _NETWORK_KEYS:
+                    flags.add("network_access")
+                if lowered in _FILE_KEYS:
+                    flags.add("filesystem_access")
+                if lowered in _CREDENTIAL_KEYS:
+                    flags.add("credential_reference")
+                walk(child, f"{prefix}{key}.", depth + 1)
+        elif isinstance(value, (list, tuple)):
+            for child in list(value)[:20]:
+                walk(child, prefix, depth + 1)
+
+    parameters = item.get("parameters")
+    if isinstance(parameters, dict):
+        walk(parameters, "", 0)
+    if item.get("credentials"):
+        flags.add("credential_reference")
+    return {"keys": keys, "flags": sorted(flags), "truncated": truncated}
+
+
+def _connection_targets(raw_outs) -> list[str]:
+    """Read destination names from list or n8n-style nested connections."""
+    targets: list[str] = []
+    if isinstance(raw_outs, list):
+        for item in raw_outs:
+            if isinstance(item, str) and item.strip():
+                targets.append(item)
+            elif isinstance(item, dict) and isinstance(item.get("node"), str):
+                targets.append(item["node"])
+            elif isinstance(item, dict) and isinstance(item.get("to"), str):
+                targets.append(item["to"])
+        return targets
+    if isinstance(raw_outs, dict):
+        main = raw_outs.get("main")
+        if isinstance(main, list):
+            for group in main:
+                items = group if isinstance(group, list) else [group]
+                for item in items:
+                    if isinstance(item, dict) and isinstance(item.get("node"), str):
+                        targets.append(item["node"])
+                    elif isinstance(item, str) and item.strip():
+                        targets.append(item)
+    return targets
+
+
+def audit_n8n_workflow(
+    document: object,
+    *,
+    custom_registry: dict | None = None,
+    allowlist: set | None = None,
+    strict_custom: bool = False,
+) -> dict:
+    """Return a non-executing import audit; never returns parameter or credential values.
+
+    ``custom_registry`` maps an exact node type to a canonical type when a
+    community package has been reviewed and deliberately mapped. ``allowlist``
+    marks exact custom types as reviewed without mapping them. ``strict_custom``
+    turns any unreviewed custom node into a validation error, which is useful as
+    a CI gate.
+    """
+    errors: list[str] = []
+    warnings: list[str] = []
+    nodes: list[dict] = []
+
     if not isinstance(document, dict):
-        return {"valid": False, "errors": ["workflow must be a JSON object"], "nodes": [], "warnings": []}
+        return {
+            "audit_version": AUDIT_VERSION,
+            "valid": False,
+            "errors": ["workflow must be a JSON object"],
+            "nodes": [],
+            "warnings": [],
+            "packages": {},
+            "summary": {},
+        }
+
     raw_nodes = document.get("nodes")
     if not isinstance(raw_nodes, list):
-        return {"valid": False, "errors": ["nodes must be a list"], "nodes": [], "warnings": []}
-    seen = set()
+        return {
+            "audit_version": AUDIT_VERSION,
+            "valid": False,
+            "errors": ["nodes must be a list"],
+            "nodes": [],
+            "warnings": [],
+            "packages": {},
+            "summary": {},
+        }
+
+    if len(raw_nodes) > MAX_NODES:
+        return {
+            "audit_version": AUDIT_VERSION,
+            "valid": False,
+            "errors": [f"workflow has {len(raw_nodes)} nodes; the audit limit is {MAX_NODES}"],
+            "nodes": [],
+            "warnings": [],
+            "packages": {},
+            "summary": {},
+        }
+
+    registry = custom_registry or {}
+    reviewed = allowlist or set()
+    packages: dict[str, dict] = {}
+    seen: set[str] = set()
+
     for index, item in enumerate(raw_nodes):
         if not isinstance(item, dict):
             errors.append(f"nodes[{index}] must be an object")
             continue
+
         name = item.get("name")
         kind = item.get("type")
         if not isinstance(name, str) or not name:
@@ -37,28 +345,113 @@ def audit_n8n_workflow(document: object) -> dict:
         if name in seen:
             errors.append(f"duplicate node name: {name}")
         seen.add(name)
-        mapped = SUPPORTED.get(kind)
-        if mapped:
+
+        source_id = item.get("id") if isinstance(item.get("id"), str) else None
+        credentials = item.get("credentials")
+        classification = classify_node_type(kind)
+        profile = _profile_parameters(item)
+
+        risk = classification["risk"]
+        reasons = list(classification["reasons"])
+        flags = set(profile["flags"])
+        if "code_execution" in flags:
+            risk = "high"
+            reasons.append("parameters declare code or command fields")
+        elif risk == "low" and flags & {"network_access", "filesystem_access"}:
+            risk = "medium"
+            reasons.append("parameters declare network or filesystem fields")
+
+        mapped = None
+        mapped_by = None
+        if isinstance(kind, str) and kind in SUPPORTED:
             status = "supported_subset"
-        elif kind in REVIEW_REQUIRED:
+            mapped = SUPPORTED[kind]
+        elif isinstance(kind, str) and kind in registry:
+            status = "supported_subset"
+            mapped = registry[kind]
+            mapped_by = "registry"
+        elif isinstance(kind, str) and kind in REVIEW_REQUIRED:
             status = "manual_review_required"
             warnings.append(f"{name}: {kind} may cause external effects or execute arbitrary code")
+        elif classification["is_custom"]:
+            if isinstance(kind, str) and kind in reviewed:
+                status = "reviewed_custom"
+            else:
+                status = "custom_unverified"
+                package = classification["package"] or "an unidentified package"
+                warnings.append(
+                    f"{name}: custom node type {kind!r} from {package} is unverified "
+                    f"(risk: {risk})"
+                )
+                if strict_custom:
+                    errors.append(f"{name}: unreviewed custom node type {kind!r}")
         else:
             status = "unsupported"
             warnings.append(f"{name}: unsupported node type {kind!r}")
-        creds = item.get("credentials")
-        if creds:
+
+        if credentials:
             warnings.append(f"{name}: credential references detected; values will not be imported")
-        nodes.append({"name": name, "source_type": kind, "mapped_type": mapped, "status": status,
-                      "has_credentials": bool(creds)})
+
+        entry = {
+            "name": name,
+            "source_type": kind,
+            "source_id": source_id,
+            "mapped_type": mapped,
+            "mapped_by": mapped_by,
+            "status": status,
+            "has_credentials": bool(credentials),
+            "package": classification["package"],
+            "namespace": classification["namespace"],
+            "is_custom": classification["is_custom"],
+            "risk": risk,
+            "risk_reasons": reasons,
+            "risk_flags": sorted(flags),
+            "parameter_keys": profile["keys"],
+        }
+        if profile["truncated"]:
+            entry["parameter_keys_truncated"] = True
+        nodes.append(entry)
+
+        package_key = classification["package"] or "(unqualified)"
+        package_entry = packages.setdefault(
+            package_key,
+            {"count": 0, "custom": classification["is_custom"], "risk": "low"},
+        )
+        package_entry["count"] += 1
+        if _RISK_RANK[risk] > _RISK_RANK[package_entry["risk"]]:
+            package_entry["risk"] = risk
+
     connections = document.get("connections", {})
-    if not isinstance(connections, dict):
-        errors.append("connections must be an object")
-    else:
-        for source in connections:
+    if connections is not None and not isinstance(connections, dict):
+        warnings.append("connections must be an object; connection checks were skipped")
+        connections = {}
+    if isinstance(connections, dict):
+        for source, raw_outs in connections.items():
             if source not in seen:
-                errors.append(f"connection source not found: {source}")
-    return {"valid": not errors, "errors": errors, "warnings": warnings, "nodes": nodes,
-            "summary": {"total": len(nodes), "supported": sum(n['status']=='supported_subset' for n in nodes),
-                        "review_required": sum(n['status']=='manual_review_required' for n in nodes),
-                        "unsupported": sum(n['status']=='unsupported' for n in nodes)}}
+                warnings.append(f"connection source not found: {source}")
+            for target in _connection_targets(raw_outs):
+                if target not in seen:
+                    warnings.append(f"connection destination not found: {target}")
+
+    def count(status: str) -> int:
+        return sum(1 for node in nodes if node["status"] == status)
+
+    summary = {
+        "total": len(nodes),
+        "supported": count("supported_subset"),
+        "review_required": count("manual_review_required"),
+        "custom_unverified": count("custom_unverified"),
+        "reviewed_custom": count("reviewed_custom"),
+        "unsupported": count("unsupported"),
+        "high_risk": sum(1 for node in nodes if node["risk"] == "high"),
+    }
+
+    return {
+        "audit_version": AUDIT_VERSION,
+        "valid": not errors,
+        "errors": errors,
+        "warnings": warnings,
+        "nodes": nodes,
+        "packages": packages,
+        "summary": summary,
+    }
