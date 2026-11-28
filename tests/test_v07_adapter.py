@@ -149,6 +149,67 @@ class SafetyTests(unittest.TestCase):
         self.assertTrue(result.valid, result.report())
         self.assertEqual(result.workflow["nodes"][1]["type"], "noop")
 
+    def test_custom_alias_cannot_bypass_code_node_refusal(self):
+        document = {
+            "name": "Blocked custom code",
+            "start": "start",
+            "nodes": [
+                {"id": "start", "type": "manual_trigger", "params": {}},
+                {"id": "unsafe", "type": "vendor.executeCommand", "params": {}},
+            ],
+            "connections": {"start": ["unsafe"]},
+        }
+        result = adapt_v07_workflow(
+            document, extra_aliases={"vendor.executeCommand": "noop"}
+        )
+        self.assertFalse(result.valid)
+        self.assertIn("CODE_NODE_UNSUPPORTED", result.codes())
+        self.assertNotIn("unsafe", [node["id"] for node in result.workflow["nodes"]])
+
+    def test_custom_alias_does_not_override_a_builtin_node_mapping(self):
+        document = {
+            "name": "Built-in mapping",
+            "start": "start",
+            "nodes": [{"id": "start", "type": "manual_trigger", "params": {}}],
+            "connections": {},
+        }
+        result = adapt_v07_workflow(document, extra_aliases={"manual_trigger": "noop"})
+        self.assertTrue(result.valid, result.report())
+        self.assertEqual(result.workflow["nodes"][0]["type"], "trigger")
+
+    def test_malformed_custom_alias_inputs_report_errors_without_crashing(self):
+        document = {
+            "name": "Invalid alias",
+            "start": "start",
+            "nodes": [
+                {"id": "start", "type": "manual_trigger", "params": {}},
+                {"id": "custom", "type": "vendor.echo", "params": {}},
+            ],
+            "connections": {"start": ["custom"]},
+        }
+        for aliases in ([], {"vendor.echo": []}):
+            with self.subTest(aliases=aliases):
+                result = adapt_v07_workflow(document, extra_aliases=aliases)
+                self.assertFalse(result.valid)
+                self.assertIn("CUSTOM_ALIAS_INVALID", result.codes())
+
+    def test_ambiguous_normalized_custom_aliases_are_rejected(self):
+        document = {
+            "name": "Ambiguous alias",
+            "start": "start",
+            "nodes": [
+                {"id": "start", "type": "manual_trigger", "params": {}},
+                {"id": "custom", "type": "vendor-echo", "params": {}},
+            ],
+            "connections": {"start": ["custom"]},
+        }
+        result = adapt_v07_workflow(
+            document,
+            extra_aliases={"vendor-echo": "set", "vendor:echo": "noop"},
+        )
+        self.assertFalse(result.valid)
+        self.assertIn("CUSTOM_ALIAS_INVALID", result.codes())
+
     def test_malformed_n8n_retry_values_do_not_crash(self):
         document = {
             "name": "Retry",

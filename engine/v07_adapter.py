@@ -179,19 +179,16 @@ def _resolve_type(
     """Map a source node type to a canonical type plus diagnostic tuples."""
     normalised = _normalise_kind(raw_kind)
 
-    if extra_aliases:
-        for key, value in extra_aliases.items():
-            if _normalise_kind(key) != normalised:
-                continue
-            if value in NODE_TYPES:
-                return value, []
-            return None, [
-                (
-                    "CUSTOM_ALIAS_INVALID",
-                    ERROR,
-                    f"custom alias for {raw_kind!r} maps to unknown canonical type {value!r}",
-                )
-            ]
+    # Never let a user alias turn a code-capable node into a permitted node.
+    if normalised in _CODE_NODES:
+        return None, [
+            (
+                "CODE_NODE_UNSUPPORTED",
+                ERROR,
+                f"{raw_kind!r} can execute arbitrary code or commands and is not supported "
+                "by the canonical runtime",
+            )
+        ]
 
     if normalised == "timestamp":
         return "set", [
@@ -211,17 +208,43 @@ def _resolve_type(
                 "and never listens on a port or schedule",
             )
         ]
-    if normalised in _CODE_NODES:
-        return None, [
-            (
-                "CODE_NODE_UNSUPPORTED",
-                ERROR,
-                f"{raw_kind!r} can execute arbitrary code or commands and is not supported "
-                "by the canonical runtime",
-            )
-        ]
     if normalised in _ALIASES:
         return _ALIASES[normalised], []
+
+    if extra_aliases is not None:
+        if not isinstance(extra_aliases, dict):
+            return None, [
+                (
+                    "CUSTOM_ALIAS_INVALID",
+                    ERROR,
+                    "custom aliases must be a mapping from source node types to canonical types",
+                )
+            ]
+        matches = [
+            value
+            for key, value in extra_aliases.items()
+            if isinstance(key, str) and _normalise_kind(key) == normalised
+        ]
+        if len(matches) > 1:
+            return None, [
+                (
+                    "CUSTOM_ALIAS_INVALID",
+                    ERROR,
+                    f"multiple custom aliases normalize to source node type {raw_kind!r}",
+                )
+            ]
+        if matches:
+            value = matches[0]
+            if isinstance(value, str) and value in NODE_TYPES:
+                return value, []
+            return None, [
+                (
+                    "CUSTOM_ALIAS_INVALID",
+                    ERROR,
+                    f"custom alias for {raw_kind!r} must map to a supported canonical type",
+                )
+            ]
+
     return None, [
         (
             "UNSUPPORTED_NODE_TYPE",
