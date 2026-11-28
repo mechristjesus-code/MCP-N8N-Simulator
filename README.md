@@ -2,7 +2,7 @@
 
 **Termux-first · offline-first · approval-gated workflow automation**
 
-This repository is being populated in staged releases. The current **v1.1 foundation** adds a conservative n8n workflow import auditor, Termux installer scaffold, compatibility documentation, and automated tests. The historical v0.7 editor/MCP source and v0.9 DAG runtime are preserved in the previously assembled local combined ZIP; they have **not yet been copied into this GitHub repository**. Do not assume the root project already includes those historical modules.
+This repository is being populated in staged releases. The current **v1.1 foundation** adds a conservative n8n workflow import auditor, Termux installer scaffold, compatibility documentation, and automated tests. The recovered v0.9 DAG runtime, its tests, CLI, example workflow, and package metadata are now committed under `releases/v0.9/project/`. The v0.7 visual editor/MCP bridge source remains preserved in the local combined ZIP and has **not yet been copied into this GitHub repository**.
 
 This is an independent simulator, not n8n itself and not full n8n feature parity.
 
@@ -10,7 +10,7 @@ This is an independent simulator, not n8n itself and not full n8n feature parity
 
 - **v0.7:** historical local bundle contains mobile editor, MCP client/server prototype, and n8n import subset.
 - **v0.8:** source archive was unavailable during consolidation; only a provenance note exists.
-- **v0.9:** historical local bundle contains a deterministic multi-input DAG runtime, bounded retries, simulation nodes, and JSONL history.
+- **v0.9:** recovered runtime snapshot is now present under `releases/v0.9/`; it includes a deterministic multi-input DAG runtime, bounded retries, simulation nodes, JSONL history, CLI, tests, and an example. It remains isolated from the v0.7 editor/MCP prototype.
 - **v1.0:** combined local archive preserved the above releases without claiming they were integrated.
 - **v1.1 GitHub foundation:** conservative import audit, documentation, safe installer scaffold, and tests. Runtime/UI integration remains future work.
 
@@ -57,4 +57,4 @@ The audit maps only a small known subset, flags potentially external/code-execut
 - [Security policy](SECURITY.md)
 - [Contributing](CONTRIBUTING.md)
 
-The next integration milestone is to bring the preserved v0.7 editor/MCP and v0.9 runtime source into this repository and connect them through a tested shared workflow adapter.
+The next integration milestone is to copy the complete v0.7 editor/MCP source into `releases/v0.7/`, then design and test a shared adapter. The v0.9 snapshot is not yet wired into the root v1.1 application.
