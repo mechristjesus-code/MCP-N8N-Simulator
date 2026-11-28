@@ -20,6 +20,7 @@ de414deecf4cc3f58330bb1f252c38380c26e130435dd552ef5733040a9a00dd  MCP-N8N-Simula
 75e5f13d76c066eea01702641fc55cc33e67fe5346525b7b447e79fe36fb4a68  MCP-N8N-Simulator-v0.7.zip
 f7ef26dc9723c05ded8db19583f2a1e98c00fdecea5daa85156c101d8f427716  MCP-N8N-Simulator-v0.9.zip
 ff9e1c974ff7485f737e5df1fb1be826a03f0c73f3333fe222179c164900e5b4  MCP-N8N-Simulator-v1.0-Combined.zip
+24a5bbc01fdcd1e5d6a5c6fa2ba208f1b28a464fe1b8faf064570a6ac89f9cba  MCP-N8N-Simulator-Recovered-Releases-v0.1-to-v1.0.zip
 SUMS
 while read -r expected name; do
   [[ -n "$name" ]] || continue
@@ -42,8 +43,8 @@ for p in sorted(Path('archives').glob('MCP-N8N-Simulator-*.zip')):
         if bad: raise SystemExit(f'Corrupt ZIP: {p}: {bad}')
     print('ZIP OK:', p.name)
 PY
-git add archives/SHA256SUMS.txt archives/MCP-N8N-Simulator-v0.*.zip archives/MCP-N8N-Simulator-v1.0-Combined.zip
-git commit -m 'Add recovered MCP-N8N-Simulator release archives v0.1-v1.0'
+git add archives/SHA256SUMS.txt archives/MCP-N8N-Simulator-v0.*.zip archives/MCP-N8N-Simulator-v1.0-Combined.zip archives/MCP-N8N-Simulator-Recovered-Releases-v0.1-to-v1.0.zip
+git commit -m 'Add recovered MCP-N8N-Simulator release archives and transfer bundle'
 echo 'Local commit created; no push has happened yet.'
 read -r -p 'Push this commit to origin/main? [y/N] ' answer
 case "$answer" in y|Y|yes|YES) git push origin main ;; *) echo 'Not pushed. Run git push origin main when ready.' ;; esac
