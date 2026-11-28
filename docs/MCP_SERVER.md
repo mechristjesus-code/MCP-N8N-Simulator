@@ -9,7 +9,7 @@ Use Python 3.11 or newer in a virtual environment. The root simulator does not n
 ```bash
 bash install.sh
 bash install.sh --mcp
-.venv/bin/python -m engine.mcp_server
+./scripts/run_mcp_server.sh
 ```
 
 The `--mcp` option downloads the SDK from the configured Python package index and therefore requires network access. The default installer does not install Python packages, upgrade pip, or contact remote services. The server command runs an MCP stdio process for an MCP host to launch. Do not run it in a normal interactive shell and expect human-readable output: stdout carries the MCP JSON-RPC protocol. Do not redirect protocol stdout to a file or add print statements to the server process. The server does not bind a TCP port or expose an unauthenticated HTTP endpoint.
@@ -28,7 +28,7 @@ A desktop host that supports MCP stdio can use a configuration like this, replac
 }
 ```
 
-For Termux, configure the host to launch the repository's `.venv/bin/python` with `-m engine.mcp_server` and set the working directory to the repository root. Termux provides the local process, but the MCP client must support starting that process with the Termux executable path; client support is application-specific. This server is not a network service or a background daemon.
+The repository provides `scripts/run_mcp_server.sh`, which resolves the checkout root and starts the venv Python process. For a host running outside Termux, launch the script directly if the host can execute it. For an Android host that can start Termux processes, set the host command to the absolute Bash executable returned by `command -v bash`, pass the absolute path to `scripts/run_mcp_server.sh` as its argument, and set the working directory to the repository root. The host must maintain a live stdin/stdout connection to the process. Whether an Android MCP client can start and keep a Termux process connected is application-specific. Termux's `RUN_COMMAND` intent is a command-launch/result interface and is not documented as a persistent bidirectional MCP stdio bridge; do not assume it is sufficient for a host that needs to keep an MCP session open. This server is not a network service or a background daemon. See [Android integration boundaries](ANDROID_INTEGRATION.md).
 
 ## Available tools
 

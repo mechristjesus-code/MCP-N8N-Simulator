@@ -51,7 +51,7 @@ See [Local-first MVP](docs/LOCAL_MVP.md) for command behavior, the local history
 
 ## Run as a local MCP server
 
-The MCP SDK is optional and installation needs access to the configured Python package index. From the repository root, run `bash install.sh --mcp`, then configure an MCP host to start `.venv/bin/python -m engine.mcp_server`. The server uses local stdio only; its `mcp_tool` workflow nodes remain simulated and no network or live tool calls are made by the server. See [MCP server setup and safety limits](docs/MCP_SERVER.md) for host configuration, exposed tools, protocol tests, and history privacy. For on-device Android validation, follow the [physical Android/Termux MCP testing guide](docs/TERMUX_MCP_TESTING.md).
+The MCP SDK is optional and installation needs access to the configured Python package index. From the repository root, run `bash install.sh --mcp`, then configure an MCP host to launch `scripts/run_mcp_server.sh` (on Android, through Termux Bash if required). The server uses local stdio only; its `mcp_tool` workflow nodes remain simulated and no network or live tool calls are made by the server. See [MCP server setup and safety limits](docs/MCP_SERVER.md) for host configuration, exposed tools, protocol tests, and history privacy. For the connected Termux/TermuxHub/MCP flow, see [Android integration boundaries](docs/ANDROID_INTEGRATION.md) and the [physical Android/Termux MCP testing guide](docs/TERMUX_MCP_TESTING.md).
 
 ## Verify the v0.7 archive
 
@@ -93,6 +93,7 @@ The audit maps only a small known subset, flags potentially external/code-execut
 - [Local-first MVP](docs/LOCAL_MVP.md)
 - [Physical Android/Termux MCP testing](docs/TERMUX_MCP_TESTING.md)
 - [TermuxHub discovery-catalog integration](docs/TERMUX_HUB.md)
+- [Android integration architecture and boundaries](docs/ANDROID_INTEGRATION.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Import audit](docs/IMPORT_AUDIT.md)
 - [Import audit review and custom-node recommendations](docs/IMPORT_AUDIT_REVIEW.md)
