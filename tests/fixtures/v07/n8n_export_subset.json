@@ -1,0 +1,122 @@
+{
+  "name": "n8n export subset",
+  "nodes": [
+    {
+      "id": "a1",
+      "name": "When clicking Test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "parameters": {},
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "a2",
+      "name": "Edit Fields",
+      "type": "n8n-nodes-base.set",
+      "parameters": {
+        "values": {
+          "x": 1
+        }
+      },
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "id": "a3",
+      "name": "If",
+      "type": "n8n-nodes-base.if",
+      "parameters": {
+        "key": "x",
+        "operator": "exists"
+      },
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "id": "a4",
+      "name": "HTTP Request",
+      "type": "n8n-nodes-base.httpRequest",
+      "parameters": {
+        "url": "https://user:pass@example.invalid/hook?token=abc",
+        "headers": {
+          "Authorization": "Bearer secret-token"
+        },
+        "status": 200,
+        "response": {
+          "ok": true
+        }
+      },
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "id": "a5",
+      "name": "Notify",
+      "type": "n8n-nodes-community.notify",
+      "parameters": {
+        "webhookUrl": "https://hooks.example.invalid/services/secret",
+        "apiKey": "sk-live-123"
+      },
+      "credentials": {
+        "notifyApi": {
+          "id": "cred-1",
+          "name": "Notify"
+        }
+      },
+      "position": [
+        880,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "When clicking Test": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

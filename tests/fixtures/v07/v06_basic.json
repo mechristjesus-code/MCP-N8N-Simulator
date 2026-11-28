@@ -1,0 +1,52 @@
+{
+  "name": "Basic local simulation",
+  "start": "start",
+  "nodes": [
+    {
+      "id": "start",
+      "type": "manual_trigger",
+      "params": {
+        "payload": {
+          "message": "Hello local workflow",
+          "approved": true
+        }
+      }
+    },
+    {
+      "id": "decorate",
+      "type": "transform",
+      "params": {
+        "set": {
+          "project": "MCP-N8N-Simulator",
+          "mode": "offline"
+        }
+      }
+    },
+    {
+      "id": "mock",
+      "type": "mock_http",
+      "params": {
+        "url": "https://example.invalid/demo",
+        "response": {
+          "note": "mock only"
+        }
+      }
+    },
+    {
+      "id": "done",
+      "type": "timestamp",
+      "params": {}
+    }
+  ],
+  "connections": {
+    "start": [
+      "decorate"
+    ],
+    "decorate": [
+      "mock"
+    ],
+    "mock": [
+      "done"
+    ]
+  }
+}
