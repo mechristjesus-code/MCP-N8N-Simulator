@@ -1,0 +1,57 @@
+{
+  "name": "Branch demonstration",
+  "start": "start",
+  "branch_labels": {
+    "gate": {
+      "yes": "true",
+      "no": "false"
+    }
+  },
+  "nodes": [
+    {
+      "id": "start",
+      "type": "manual_trigger",
+      "params": {
+        "payload": {
+          "score": 8
+        }
+      }
+    },
+    {
+      "id": "gate",
+      "type": "condition",
+      "params": {
+        "key": "score",
+        "operator": "equals",
+        "value": 8
+      }
+    },
+    {
+      "id": "yes",
+      "type": "transform",
+      "params": {
+        "set": {
+          "route": "accepted"
+        }
+      }
+    },
+    {
+      "id": "no",
+      "type": "transform",
+      "params": {
+        "set": {
+          "route": "rejected"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "start": [
+      "gate"
+    ],
+    "gate": [
+      "yes",
+      "no"
+    ]
+  }
+}

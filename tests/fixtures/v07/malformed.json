@@ -1,0 +1,41 @@
+{
+  "name": "Malformed workflow",
+  "start": "missing",
+  "nodes": [
+    {
+      "id": "dup",
+      "type": "manual_trigger",
+      "params": {}
+    },
+    {
+      "id": "dup",
+      "type": "transform",
+      "params": {
+        "set": {
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "orphan",
+      "type": "transform",
+      "params": {},
+      "retry": {
+        "max_attempts": 0,
+        "delay_seconds": -5
+      }
+    },
+    {
+      "id": "broken",
+      "type": "n8n-nodes-base.code",
+      "params": {
+        "jsCode": "return 1;"
+      }
+    }
+  ],
+  "connections": {
+    "dup": [
+      "nowhere"
+    ]
+  }
+}

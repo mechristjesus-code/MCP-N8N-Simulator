@@ -1,0 +1,32 @@
+{
+  "name": "MCP tool node demo (simulation safe)",
+  "start": "start",
+  "nodes": [
+    {
+      "id": "start",
+      "type": "manual_trigger",
+      "params": {
+        "payload": {
+          "message": "Hello from the local workflow"
+        }
+      }
+    },
+    {
+      "id": "mcp_echo",
+      "type": "mcp_tool",
+      "params": {
+        "server": "local-demo",
+        "tool": "echo",
+        "arguments": {
+          "tag": "v0.6 demo"
+        },
+        "pass_input": true
+      }
+    }
+  ],
+  "connections": {
+    "start": [
+      "mcp_echo"
+    ]
+  }
+}
