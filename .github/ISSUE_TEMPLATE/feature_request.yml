@@ -1,0 +1,45 @@
+name: Feature request
+description: Propose a node, integration, workflow capability, or developer tool.
+title: "[Feature]: "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Describe the user problem and intended behavior. Do not attach credentials
+        or private production workflows; use synthetic or redacted examples.
+  - type: input
+    id: target
+    attributes:
+      label: Target n8n version or source format
+      description: If compatibility matters, identify the version and relevant node/feature.
+  - type: textarea
+    id: use_case
+    attributes:
+      label: Use case and expected behavior
+    validations:
+      required: true
+  - type: dropdown
+    id: effects
+    attributes:
+      label: External effects required
+      options:
+        - No; local validation or simulation is sufficient
+        - Yes; network, filesystem, process, credential, or live MCP effects are required
+        - Unsure
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Testable acceptance criteria
+      description: Include import/export expectations and offline tests where applicable.
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: Synthetic or redacted sample
+      description: Never paste real credentials or private workflow data.
+      render: json
