@@ -51,7 +51,7 @@ See [Local-first MVP](docs/LOCAL_MVP.md) for command behavior, the local history
 
 ## Run as a local MCP server
 
-The MCP SDK is optional and installation needs access to the configured Python package index. From the repository root, run `bash install.sh --mcp`, then configure an MCP host to launch `scripts/run_mcp_server.sh` (on Android, through Termux Bash if required). The server uses local stdio only; its `mcp_tool` workflow nodes remain simulated and no network or live tool calls are made by the server. See [MCP server setup and safety limits](docs/MCP_SERVER.md) for host configuration, exposed tools, protocol tests, and history privacy. For the connected Termux/TermuxHub/MCP flow, see [Android integration boundaries](docs/ANDROID_INTEGRATION.md) and the [physical Android/Termux MCP testing guide](docs/TERMUX_MCP_TESTING.md).
+The MCP SDK is optional and installation needs access to the configured Python package index. From the repository root, run `bash install.sh --mcp`, then configure an MCP host to launch `scripts/run_mcp_server.sh` over stdio. Its `mcp_tool` workflow nodes remain simulated and no live tool calls are made. The separate Android companion can use `scripts/run_mcp_bridge.sh` for an authenticated loopback-only Streamable HTTP connection. See [MCP server setup and safety limits](docs/MCP_SERVER.md), the [connected Android companion setup](docs/ANDROID_INTEGRATION.md), and the [physical Android/Termux test guide](docs/TERMUX_MCP_TESTING.md).
 
 ## Verify the v0.7 archive
 
@@ -94,6 +94,7 @@ The audit maps only a small known subset, flags potentially external/code-execut
 - [Physical Android/Termux MCP testing](docs/TERMUX_MCP_TESTING.md)
 - [TermuxHub discovery-catalog integration](docs/TERMUX_HUB.md)
 - [Android integration architecture and boundaries](docs/ANDROID_INTEGRATION.md)
+- [Android APK research and upstream references](docs/ANDROID_APK_RESEARCH.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Import audit](docs/IMPORT_AUDIT.md)
 - [Import audit review and custom-node recommendations](docs/IMPORT_AUDIT_REVIEW.md)
@@ -104,7 +105,7 @@ The audit maps only a small known subset, flags potentially external/code-execut
 
 `scripts/import_v07_archive.sh` is now a thin Termux wrapper around `scripts/verify_v07_archive.py`. The verifier checks the recorded checksum and 35-file manifest, extracts into `releases/v0.7/project/` only after every check passes, can run the recovered tests, and asks before creating a local commit. It never pushes automatically. The archive itself and extracted source files are still not committed here. The local CLI reaches the preserved v0.9 runtime through a simulation-only facade; it does not modify the archived runtime source or provide a visual editor/live MCP bridge.
 
-The canonical workflow contract defines the editor/runtime data boundary. A provisional adapter now implements the v0.6/v0.7 editor conversion, branch-label routing, layout preservation, secret stripping and a v0.9 runtime projection, with conversion tests running on recovered v0.6 fixtures and synthetic cases. The CLI can convert a supported file and then simulate the canonical result, but the adapter has **not** been verified against the real v0.7 source and there is no interactive editor-to-runtime integration yet.
+The canonical workflow contract defines the editor/runtime data boundary. A provisional adapter now implements the v0.6/v0.7 editor conversion, branch-label routing, layout preservation, secret stripping and a v0.9 runtime projection, with conversion tests running on recovered v0.6 fixtures and synthetic cases. The CLI can convert a supported file and then simulate the canonical result, but the adapter has **not** been verified against the real v0.7 source and there is no interactive editor-to-runtime integration yet. A separate Android companion APK is being built in `android-companion/`; it uses the existing local MCP tools and does not enable live workflow actions. Physical Android/Termux validation remains pending.
 
 ### MCP-N8N-Simulator — Complete Project Outline
 

@@ -72,7 +72,7 @@ bash install.sh --mcp
 .venv/bin/python -m pip show mcp
 ```
 
-The project declares `mcp[cli]>=2.3.0,<3.0` in `requirements-mcp.txt`. Keep the package output for the report. If installation fails, capture the complete error and the result of `python --version`; do not work around it by installing an undeclared SDK version globally.
+The project declares `mcp[cli]>=2.3.0,<3.0` and Uvicorn in `requirements-mcp.txt`; Uvicorn is used only by the optional authenticated loopback bridge. Keep the package output for the report. If installation fails, capture the complete error and the result of `python --version`; do not work around it by installing an undeclared SDK version globally.
 
 ## 5. Run the protocol tests on the phone
 
@@ -83,7 +83,7 @@ Run the dedicated MCP tests, then the full root suite:
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-The dedicated tests use the Python MCP SDK client. They check tool discovery and JSON schemas, workflow validation, import-audit handling, editor conversion, offline simulation and local history, secret-value rejection, oversized-input rejection, and an actual stdio subprocess request. The subprocess test launches `.venv/bin/python -m engine.mcp_server` through the MCP SDK. No credentials, remote MCP server, network listener, or live workflow action is needed for these protocol checks.
+The dedicated tests use the Python MCP SDK client. They check tool discovery and JSON schemas, workflow validation, import-audit handling, editor conversion, offline simulation and local history, secret-value rejection, oversized-input rejection, and an actual stdio subprocess request. The local bridge tests also start a loopback-only HTTP server and verify that unauthenticated calls are rejected before tool handling, then initialize MCP, discover tools, and call offline validation using a generated test token. These tests use synthetic data and never expose a public listener or perform live workflow actions.
 
 Expected result: all tests in `test_mcp_server.py` pass, including `test_stdio_subprocess_responds_to_mcp_protocol_request`; the complete root suite also passes. Save the final test summary and any failing test's full traceback. A test failure is useful even when the cause is an Android/Python/SDK compatibility issue—record it rather than silently changing dependencies.
 
@@ -181,9 +181,25 @@ Additional notes:
 
 Mark host integration separately from protocol tests. A passing SDK subprocess test on the phone demonstrates that the local Python server can speak stdio MCP on that Termux/Python combination. It does not prove that every Android MCP host can launch Termux, nor that live MCP workflow execution is implemented.
 
+## 9. Physical companion APK and bridge test
+
+This section requires the debug APK produced by the repository's `android-companion-apk` GitHub Actions workflow. Do not install an unreviewed artifact from an unknown source. Keep the simulator checkout and APK source branch recorded.
+
+1. Record the Android release/API level, device model if desired, Termux source/version, and the simulator commit. Install the same official Termux distribution that the device already trusts. Keep the app and any Termux add-ons from compatible signing sources.
+2. In Termux, install the simulator and optional MCP dependencies with `bash install.sh --mcp`. Confirm `scripts/run_mcp_bridge.sh --help` works. Do not put real workflow credentials in the test.
+3. Enable `allow-external-apps = true` in `~/.termux/termux.properties`, reload Termux settings, and grant the companion's **Run commands in Termux environment** permission from Android App Info. Termux documents both settings as required for external command invocation. [5]
+4. Install the debug APK. Set the repository path in the app if it is not `~/MCP-N8N-Simulator`. Tap **Create pairing token** and confirm that the app reports secure storage without displaying the token. Then tap **Start local MCP bridge** and **Connect and discover MCP tools**.
+5. Confirm the app discovers exactly `validate_workflow`, `audit_n8n_workflow`, `convert_editor_workflow`, `simulate_workflow`, and `get_execution_history`. Use the built-in synthetic canonical workflow to call `validate_workflow` and then `simulate_workflow`; confirm the responses are local and simulation-only.
+6. Rotate the token and confirm the old token is rejected; then reconnect using the stored new token. Revoke it and confirm the app cannot reconnect. Start the bridge again only after pairing a fresh token.
+7. Lock the screen and background the app for several minutes, then return and test whether Termux kept the bridge alive. Repeat after restarting the phone if practical. Record any battery optimization, notification, permission, process, or loopback errors. Do not work around failures by binding to `0.0.0.0`, forwarding the port, or disabling authentication.
+8. Tap **Stop local MCP bridge** and confirm the companion cannot connect. Remove the test execution history if no longer needed, and inspect logs/results for tokens or private data before sharing.
+
+Record the APK artifact name/workflow run, Android version, Termux source/version, project commit, whether permission setup succeeded, pairing/start/connect results, discovered tools, sample call results, rotation/revocation behavior, and background-lifecycle behavior. A passing CI APK build and Linux HTTP test do not substitute for this physical-device validation.
+
 ## References
 
 [1]: https://github.com/termux/termux-app "Termux app installation and source guidance"
 [2]: https://wiki.termux.com/wiki/Termux-setup-storage "Termux shared storage setup"
 [3]: https://modelcontextprotocol.io/docs/2026-07-28/develop/connect-local-servers "MCP local stdio server connections"
 [4]: https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector "MCP Inspector documentation"
+[5]: https://github.com/termux/termux-app/wiki/RUN_COMMAND-Intent "Termux RUN_COMMAND permissions and app integration"

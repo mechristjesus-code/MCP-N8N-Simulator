@@ -1,40 +1,70 @@
-# Android integration: Termux, TermuxHub, and MCP-N8N-Simulator
+# Connected Android companion
 
-The practical integration is a connected workflow across separate Android components, not a merged APK. Each component has a different role:
+The Android companion is a separate native APK project under `android-companion/`. It connects three independent components through supported boundaries:
 
-- **Termux** supplies the Android Linux shell and Python runtime where this repository is installed.
-- **MCP-N8N-Simulator** supplies local workflow validation, import auditing, conversion, simulation, and an optional MCP server over stdio.
-- **TermuxHub** can help users discover the repository through its catalog, if its maintainers accept a listing. It is a read-only index; it does not install, launch, or configure the MCP server. [1] [2]
-- **An MCP host/client** must launch and communicate with the stdio server. It is a separate application and must support starting local Termux processes. [3]
+- **Termux** remains the required Python runtime and owns the MCP simulator process.
+- **MCP-N8N-Simulator** supplies the five local/offline MCP tools.
+- **TermuxHub** remains a discovery catalog; the app links to the upstream project but does not copy, bundle, install, or execute its code.
 
-## Current end-to-end use
+The companion starts Termux commands using Termux's documented `RUN_COMMAND` service and connects to a separate Streamable HTTP MCP bridge bound only to `127.0.0.1`. The original stdio server remains unchanged. This HTTP bridge uses an app-specific bearer token; it is not an OAuth 2.1 authorization server or a general remote MCP endpoint.
 
-1. Find the project from its GitHub repository or, after an accepted listing, through TermuxHub. Treat the catalog entry as a link to project documentation, not as an installer or trust guarantee.
-2. In Termux, clone the repository and run `bash install.sh`. This prepares the offline environment without installing packages or contacting remote services.
-3. When network access is available and the user wants the MCP server, run `bash install.sh --mcp`. This explicitly installs the optional MCP SDK.
-4. Configure an MCP host that supports local stdio to start the server. The checked-in `scripts/run_mcp_server.sh` resolves the repo root and virtual environment. In a Termux host configuration, invoke it through the absolute Termux Bash executable, for example `command -v bash`, with the script path as its argument. The host must keep stdin and stdout connected to the child process for the MCP protocol.
-5. Use the MCP host's tool UI to call the simulator's local tools. Workflow simulation remains offline; it does not perform live HTTP or MCP actions.
+## Build the APK
 
-The MCP server launch command is a process boundary, not an HTTP endpoint. Do not expose it through a public port or tunnel. Do not redirect the protocol's stdout.
+The sandbox has no Android SDK or Gradle installation, so the checked-in GitHub Actions workflow builds the debug APK. After the `android-companion-apk` workflow completes on the PR branch, download the **MCP-N8N Companion debug APK** artifact from that workflow run. It is a review/test artifact, not a signed production release. The workflow can also be started with `workflow_dispatch`.
 
-## Why a third-party Android app cannot simply attach to stdio
+The app is native Android/Kotlin and uses Android's standard UI toolkit. It has no embedded Termux or TermuxHub sources. Source is reviewable alongside the Python bridge in this repository.
 
-Termux documents a `RUN_COMMAND` intent for authorized third-party apps. It requires the app to request `com.termux.permission.RUN_COMMAND`, the user to grant that permission, and Termux's `allow-external-apps` setting to be enabled. Termux also documents a way to return a command result to the calling app, but the documented mechanism is a command invocation/result flow, not a persistent bidirectional stdin/stdout stream. A long-running MCP stdio session needs that live bidirectional stream. Therefore this intent is not, by itself, a proven bridge for an MCP host to own this server's stdio session. [4]
+## Termux setup and pairing
 
-A native Android app that truly combines a workflow UI and MCP tools would need to be developed as a separate client application with a deliberately designed local process/IPC boundary. It would need explicit permission UX, lifecycle handling, output/error capture, user-approved actions, secure data storage, and device testing. This repository does not currently contain that Android client, and TermuxHub is not that client. Avoid copying either third-party app's source into this project as a shortcut.
+Install Termux from an official source and keep its signing source consistent with any Termux add-ons. PR #2 is still unmerged, so the current preview APK needs the `feat/local-first-mvp` repository branch in Termux. The companion's setup button copies this branch-specific command. After that PR is merged, use the normal `main` branch instead. Or use these commands manually, changing the target folder if needed:
 
-## Safe next steps toward a single app experience
+```bash
+pkg install -y python git
+cd "$HOME"
+git clone --branch feat/local-first-mvp --single-branch https://github.com/mechristjesus-code/MCP-N8N-Simulator.git
+cd MCP-N8N-Simulator
+bash install.sh --mcp
+```
 
-The reviewable integration steps are:
+The `--mcp` install requires network access to the configured Python package index. It installs the MCP SDK and Uvicorn. The offline CLI does not need these optional packages.
 
-1. Use the Termux launcher and physical-device guide to verify setup and SDK stdio behavior on real devices.
-2. Submit a minimal TermuxHub catalog listing only after its maintainers' requirements and thumbnail conflict are resolved; a listing is optional discoverability, not runtime integration.
-3. If a one-app Android UX is still the goal, define a separate companion app project. First prototype and test the MCP client/process boundary on a physical device. Do not add an unauthenticated HTTP listener to the simulator as a shortcut.
-4. Only after the bridge is demonstrated, connect a mobile UI to approved local tools and preserve the existing offline simulation and reviewable-PR model.
+Enable the official Termux external-command setting by adding this line to `~/.termux/termux.properties`:
+
+```text
+allow-external-apps = true
+```
+
+Then run `termux-reload-settings` or restart Termux. In Android Settings, grant the companion's **Run commands in Termux environment** permission. Termux requires both this permission and `allow-external-apps`; command-result callbacks require Termux 0.109 or newer. The official API accepts `$PREFIX/` in the command path, so the app launches `$PREFIX/bin/bash` and passes the bridge script as its first argument. [1]
+
+In the companion, set the repository folder (default `~/MCP-N8N-Simulator`), tap **Create pairing token**, then **Start local MCP bridge**. The pairing command creates a random token in Termux's private `$HOME/.config/mcp-n8n-simulator/companion.token` file with mode `600`; the containing directory is mode `700`. Termux returns the token once to the app, which encrypts it using Android Keystore AES-GCM. The app does not display or log the token.
+
+The bridge listens at `http://127.0.0.1:8765/mcp`. It requires the bearer token on every request, checks the loopback peer and exact Host, rejects unexpected Origin values, and binds to IPv4 loopback only. Do not change it to `0.0.0.0`, expose it through a tunnel, forward the port, or place the token in a URL or workflow. The custom pairing token is app-specific authentication and is not advertised as OAuth. The bridge loads the token from the private file for each request, so rotation or revocation takes effect immediately.
+
+Use **Rotate pairing token** to replace the token and store the replacement only after Termux confirms success; a failed rotation leaves the app's previous token unchanged. **Revoke pairing token** clears the app copy and active connection only after Termux confirms revocation (or reports no active token). **Stop local MCP bridge** reports Termux's result. The stop command uses a private lock and Linux pidfd signaling when available; if safe signaling is unavailable, it refuses to signal a PID and the bridge must be stopped from its Termux session. Android may stop background Termux processes under battery or lifecycle restrictions; reconnecting after such a stop requires starting the bridge again.
+
+## Tools and safety boundary
+
+After connection, the APK discovers and calls only the same five tools exposed over stdio:
+
+- `validate_workflow`
+- `audit_n8n_workflow`
+- `convert_editor_workflow`
+- `simulate_workflow`
+- `get_execution_history`
+
+Tool calls operate on data entered in the app and on the simulator's local execution-history store. No Android permissions for contacts, files, camera, or location are requested. The app has no editable endpoint field. Workflow `mcp_tool` and `http_mock` nodes still use offline simulation behavior; the bridge does not enable live MCP calls, external HTTP calls, or arbitrary shell execution.
+
+The token is a local paired secret shared by Termux and this app. Anyone with access to the Termux private files can retrieve or replace it. Uninstalling the app removes its Keystore key; the user can rotate the token from the companion pairing controls or revoke it from Termux.
+
+## Upstream repositories
+
+The app includes links to the [official Termux app source](https://github.com/termux/termux-app), [TermuxHub](https://github.com/maazm7d/TermuxHub), and this simulator repository. These are source/discovery links only. TermuxHub does not install or launch the bridge, and neither upstream project is merged into this APK. The Termux RUN_COMMAND interface is used for explicit command launches, not as an assumed persistent stdio stream. [1] [2]
+
+## Validation status
+
+Python tests exercise unauthenticated rejection, token creation/rotation/revocation and permissions, host/origin/peer validation, MCP initialize, tool discovery, offline tool invocation, immediate live token invalidation, and authenticated bridge stopping. Android client code enforces an immutable allowlist of the same five local tools. GitHub Actions builds and uploads the debug APK. These checks do not prove device compatibility. A physical Android/Termux test is still required for the `RUN_COMMAND` permission flow and callbacks, background process lifecycle, emulator/device loopback, Android Keystore persistence, APK installation, and battery behavior. Do not claim end-to-end Android support until those tests pass on a recorded device/Termux combination. Use the checklist in [TERMUX_MCP_TESTING.md](TERMUX_MCP_TESTING.md).
 
 ## References
 
-[1]: https://github.com/maazm7d/TermuxHub "TermuxHub read-only discovery catalog"
-[2]: https://github.com/maazm7d/TermuxHub/blob/main/CONTRIBUTING.md "TermuxHub catalog contribution process"
-[3]: https://github.com/mechristjesus-code/MCP-N8N-Simulator/blob/main/docs/MCP_SERVER.md "MCP-N8N-Simulator stdio server"
-[4]: https://github.com/termux/termux-app/wiki/RUN_COMMAND-Intent "Termux RUN_COMMAND intent and permissions"
+[1]: https://github.com/termux/termux-app/wiki/RUN_COMMAND-Intent "Termux RUN_COMMAND API, permissions and result callbacks"
+[2]: https://github.com/maazm7d/TermuxHub "TermuxHub discovery catalog"
