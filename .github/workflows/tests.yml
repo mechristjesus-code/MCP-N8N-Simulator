@@ -3,19 +3,35 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   python-tests:
+    name: python-tests (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
-      - name: Test v1.1 repository foundation
+          python-version: ${{ matrix.python-version }}
+      - name: Install test dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Test root repository
         run: python -m unittest discover -s tests -v
-      - name: Test recovered v0.9 runtime snapshot
+      - name: Test preserved v0.9 runtime
         working-directory: releases/v0.9/project
         run: python -m unittest discover -s tests -v
-      - name: Compile recovered v0.9 runtime
-        working-directory: releases/v0.9/project
-        run: python -m compileall -q .
+      - name: Compile maintained and preserved Python modules
+        run: python -m compileall -q engine tests releases/v0.9/project/engine

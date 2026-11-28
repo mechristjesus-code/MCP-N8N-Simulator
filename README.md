@@ -134,7 +134,7 @@ The long-term objective is to bring together:
 
 It is important to understand that the current repository is not yet one fully integrated product. It preserves separate generations of the software while building the foundation for integrating them safely.
 
-### 2\. Complete GitHub directory structure
+### 2\. Core repository directory structure
 
 This is the current repository structure I inspected.
 
@@ -142,9 +142,20 @@ This is the current repository structure I inspected.
 
 MCP-N8N-Simulator/
 │
+├── .devcontainer/
+│   └── devcontainer.json
+│
 ├── .github/
-│   └── workflows/
-│       └── tests.yml
+│   ├── ISSUE_TEMPLATE/
+│   │   ├── bug_report.yml
+│   │   ├── config.yml
+│   │   └── feature_request.yml
+│   ├── workflows/
+│   │   ├── codeql.yml
+│   │   └── tests.yml
+│   ├── copilot-instructions.md
+│   ├── dependabot.yml
+│   └── pull_request_template.md
 │
 ├── archives/
 │   ├── MCP-N8N-Simulator-v0.2.zip
@@ -159,6 +170,7 @@ MCP-N8N-Simulator/
 │   ├── ADAPTER_V07.md
 │   ├── ARCHIVE_VERIFICATION.md
 │   ├── COMPATIBILITY.md
+│   ├── GITHUB_AUTOMATION.md
 │   ├── IMPORT_AUDIT.md
 │   ├── IMPORT_AUDIT_REVIEW.md
 │   ├── RELEASE_HISTORY.md
@@ -227,6 +239,7 @@ MCP-N8N-Simulator/
 ├── .gitignore
 ├── CONTRIBUTING.md
 ├── README.md
+├── requirements-dev.txt
 ├── SECURITY.md
 ├── VERSION
 ├── install.sh
@@ -235,33 +248,19 @@ MCP-N8N-Simulator/
 
 ### 3\. Explanation of every directory and file
 
-### A. `.github/` — automatic testing and repository workflows
+### A. `.github/` — contributor guidance, testing, and security workflows
 
 Automation infrastructure
 
-`.github/workflows/tests.yml`
+`.github/workflows/tests.yml` runs the root and preserved v0.9 suites on Python 3.11 and 3.12 for pushes and pull requests. It installs the development-only schema test dependency and compiles maintained and v0.9 modules.
 
-This file defines the GitHub Actions test workflow.
+`.github/workflows/codeql.yml` runs CodeQL Python analysis on pull requests to `main`, pushes to `main`, and weekly. `.github/dependabot.yml` checks Python development requirements and GitHub Actions weekly.
 
-It runs when:
+`.devcontainer/devcontainer.json` provides the Codespaces environment. `.github/copilot-instructions.md` gives compatible Copilot coding features project-specific boundaries; it does not enable Copilot or authorize a bot to make changes. The issue forms and pull request template ask contributors for reproducible, redacted examples and offline tests.
 
-* Code is pushed.
+The full setup and notes about GitHub settings are in [`docs/GITHUB_AUTOMATION.md`](docs/GITHUB_AUTOMATION.md).
 
-* A pull request is opened or updated.
-
-* Someone manually starts the workflow.
-
-It currently performs:
-
-* Sets up Python 3.11.
-
-* Runs the root v1.1 tests.
-
-* Runs the isolated v0.9 runtime tests.
-
-* Compiles the v0.9 Python source.
-
-Purpose: catch code failures before accepting changes.
+Purpose: catch regressions, surface dependency/security updates, and make local contributions easier. These developer tools do not change simulator runtime behavior.
 
 A workflow being configured does not mean the latest run passed. The GitHub Actions page is where the actual result must be checked.
 
