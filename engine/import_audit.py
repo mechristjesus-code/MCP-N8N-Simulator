@@ -216,20 +216,18 @@ def _profile_parameters(item: dict) -> dict:
     """Collect parameter key names and risk flags without copying values."""
     keys: list[str] = []
     flags: set[str] = set()
-    truncated = False
+    keys_truncated = False
     inspection_incomplete = False
     visits = 0
 
     def walk(value, prefix: str, depth: int) -> None:
-        nonlocal truncated, inspection_incomplete, visits
+        nonlocal keys_truncated, inspection_incomplete, visits
         if depth > MAX_DEPTH:
-            truncated = True
             inspection_incomplete = True
             return
         if isinstance(value, dict):
             for key, child in value.items():
                 if visits >= MAX_PARAM_VISITS:
-                    truncated = True
                     inspection_incomplete = True
                     return
                 visits += 1
@@ -238,7 +236,7 @@ def _profile_parameters(item: dict) -> dict:
                 if len(keys) < MAX_PARAM_KEYS:
                     keys.append(f"{prefix}{key}")
                 else:
-                    truncated = True
+                    keys_truncated = True
                 lowered = key.lower()
                 if lowered in _CODE_KEYS:
                     flags.add("code_execution")
@@ -252,13 +250,11 @@ def _profile_parameters(item: dict) -> dict:
         elif isinstance(value, (list, tuple)):
             for child in value[:20]:
                 if visits >= MAX_PARAM_VISITS:
-                    truncated = True
                     inspection_incomplete = True
                     return
                 visits += 1
                 walk(child, prefix, depth + 1)
             if len(value) > 20:
-                truncated = True
                 inspection_incomplete = True
 
     parameters = item.get("parameters")
@@ -269,7 +265,7 @@ def _profile_parameters(item: dict) -> dict:
     return {
         "keys": keys,
         "flags": sorted(flags),
-        "truncated": truncated,
+        "keys_truncated": keys_truncated,
         "inspection_incomplete": inspection_incomplete,
     }
 
@@ -455,7 +451,7 @@ def audit_n8n_workflow(
             "risk_flags": sorted(flags),
             "parameter_keys": profile["keys"],
         }
-        if profile["truncated"]:
+        if profile["keys_truncated"]:
             entry["parameter_keys_truncated"] = True
         if profile["inspection_incomplete"]:
             entry["parameter_inspection_incomplete"] = True

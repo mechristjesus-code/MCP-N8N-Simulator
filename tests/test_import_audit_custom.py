@@ -146,10 +146,27 @@ class CustomAuditTests(unittest.TestCase):
         node = result["nodes"][0]
         self.assertEqual(node["risk"], "high")
         self.assertTrue(node["parameter_inspection_incomplete"])
+        self.assertNotIn("parameter_keys_truncated", node)
         self.assertNotIn("code_execution", node["risk_flags"])
         self.assertTrue(
             any("inspection was incomplete" in reason for reason in node["risk_reasons"])
         )
+
+    def test_key_name_display_cap_does_not_mark_scan_incomplete(self):
+        document = {
+            "nodes": [
+                {
+                    "name": "Set",
+                    "type": "n8n-nodes-base.set",
+                    "parameters": {f"field_{index}": "value" for index in range(41)},
+                }
+            ],
+            "connections": {},
+        }
+        node = audit_n8n_workflow(document)["nodes"][0]
+        self.assertEqual(node["risk"], "low")
+        self.assertTrue(node["parameter_keys_truncated"])
+        self.assertNotIn("parameter_inspection_incomplete", node)
 
     def test_connection_item_budget_limits_target_checks(self):
         document = {
