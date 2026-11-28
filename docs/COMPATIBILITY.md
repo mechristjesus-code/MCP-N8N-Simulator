@@ -11,6 +11,10 @@ Status definitions: **Implemented** means present in preserved code and covered 
 | HTTP node | Simulated | v0.9 mock only; no network request. |
 | Schedule/webhook triggers | Partial / simulated | No durable production scheduler or public webhook receiver. |
 | Multi-input merge | Implemented in v0.9 | Explicit parent-completion semantics. |
+| Canonical v1 validation | Implemented | Schema-aligned validator plus v0.9 runtime projection; no execution. |
+| v0.7 editor adapter | Partial / provisional | Calibrated on the recovered v0.6 editor dialect; synthetic fixtures; not yet verified against v0.7 source. |
+| Custom n8n node classification | Implemented | Package, namespace and risk classification with registry, allowlist and strict modes. |
+| v0.7 archive verification | Implemented | Checksum, size, 35-file manifest, path safety and staged extraction. |
 | Retries | Implemented in v0.9 | Bounded attempts and capped delay. |
 | Execution history | Implemented | Local JSONL; not a distributed database. |
 | Credentials vault / OAuth | Not implemented | Never store secrets in workflow JSON. |
