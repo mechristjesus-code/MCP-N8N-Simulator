@@ -1,7 +1,8 @@
 import json
 import unittest
+from unittest.mock import patch
 
-from engine.import_audit import MAX_NODES, audit_n8n_workflow, classify_node_type
+from engine.import_audit import AUDIT_VERSION, MAX_NODES, audit_n8n_workflow, classify_node_type
 
 
 class ClassificationTests(unittest.TestCase):
@@ -128,6 +129,58 @@ class CustomAuditTests(unittest.TestCase):
         result = audit_n8n_workflow(document)
         self.assertFalse(result["valid"])
         self.assertIn("audit limit", result["errors"][0])
+
+    def test_parameter_visit_budget_marks_incomplete_inspection_high_risk(self):
+        parameters = {f"field_{index}": "value" for index in range(12)}
+        parameters["jsCode"] = "return secretValue;"
+        document = {
+            "nodes": [
+                {"name": "Set", "type": "n8n-nodes-base.set", "parameters": parameters}
+            ],
+            "connections": {},
+        }
+        with patch("engine.import_audit.MAX_PARAM_VISITS", 10):
+            result = audit_n8n_workflow(document)
+
+        self.assertEqual(result["audit_version"], AUDIT_VERSION)
+        node = result["nodes"][0]
+        self.assertEqual(node["risk"], "high")
+        self.assertTrue(node["parameter_inspection_incomplete"])
+        self.assertNotIn("code_execution", node["risk_flags"])
+        self.assertTrue(
+            any("inspection was incomplete" in reason for reason in node["risk_reasons"])
+        )
+
+    def test_connection_item_budget_limits_target_checks(self):
+        document = {
+            "nodes": [{"name": "Start", "type": "n8n-nodes-base.manualTrigger"}],
+            "connections": {"Start": [f"missing_{index}" for index in range(100)]},
+        }
+        with patch("engine.import_audit.MAX_CONNECTION_ITEMS", 10):
+            result = audit_n8n_workflow(document)
+
+        self.assertEqual(
+            sum("connection destination not found" in warning for warning in result["warnings"]),
+            10,
+        )
+        self.assertTrue(
+            any("connection item limit of 10 reached" in warning for warning in result["warnings"])
+        )
+
+    def test_connection_source_budget_limits_source_checks(self):
+        document = {
+            "nodes": [{"name": "Start", "type": "n8n-nodes-base.manualTrigger"}],
+            "connections": {f"missing_source_{index}": [] for index in range(5)},
+        }
+        with patch("engine.import_audit.MAX_CONNECTION_SOURCES", 2):
+            result = audit_n8n_workflow(document)
+
+        self.assertEqual(
+            sum("connection source not found" in warning for warning in result["warnings"]), 2
+        )
+        self.assertTrue(
+            any("connection source limit of 2 reached" in warning for warning in result["warnings"])
+        )
 
     def test_unqualified_unknown_type_stays_unsupported(self):
         result = audit_n8n_workflow(
