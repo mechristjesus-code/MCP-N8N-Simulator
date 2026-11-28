@@ -7,7 +7,7 @@ class ReleaseContractTests(unittest.TestCase):
         self.assertTrue((ROOT / 'docs' / 'COMPATIBILITY.md').is_file())
     def test_no_parity_overclaim(self):
         readme = (ROOT / 'README.md').read_text()
-        self.assertIn('does not claim', readme)
+        self.assertIn('not full n8n feature parity', readme)
         matrix = (ROOT / 'docs' / 'COMPATIBILITY.md').read_text()
         self.assertIn('Not implemented', matrix)
     def test_installer_stays_local(self):
