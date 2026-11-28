@@ -11,8 +11,11 @@ This module performs no I/O and no network access.
 from __future__ import annotations
 
 import re
+from itertools import islice
 
-AUDIT_VERSION = "2"
+from .canonical import NODE_TYPES
+
+AUDIT_VERSION = "3"
 
 SUPPORTED = {
     "n8n-nodes-base.manualTrigger": "trigger",
@@ -37,6 +40,9 @@ CORE_SCOPE = "@n8n/"
 MAX_NODES = 2000
 MAX_PARAM_KEYS = 40
 MAX_DEPTH = 5
+MAX_PARAM_VISITS = 2000
+MAX_CONNECTION_SOURCES = MAX_NODES * 2
+MAX_CONNECTION_ITEMS = 10000
 
 _CODE_KEYS = frozenset(
     {"code", "jscode", "functioncode", "pythoncode", "command", "script", "shell", "source"}
@@ -212,21 +218,27 @@ def _profile_parameters(item: dict) -> dict:
     """Collect parameter key names and risk flags without copying values."""
     keys: list[str] = []
     flags: set[str] = set()
-    truncated = False
+    keys_truncated = False
+    inspection_incomplete = False
+    visits = 0
 
     def walk(value, prefix: str, depth: int) -> None:
-        nonlocal truncated
+        nonlocal keys_truncated, inspection_incomplete, visits
         if depth > MAX_DEPTH:
-            truncated = True
+            inspection_incomplete = True
             return
         if isinstance(value, dict):
             for key, child in value.items():
+                if visits >= MAX_PARAM_VISITS:
+                    inspection_incomplete = True
+                    return
+                visits += 1
                 if not isinstance(key, str):
                     continue
                 if len(keys) < MAX_PARAM_KEYS:
                     keys.append(f"{prefix}{key}")
                 else:
-                    truncated = True
+                    keys_truncated = True
                 lowered = key.lower()
                 if lowered in _CODE_KEYS:
                     flags.add("code_execution")
@@ -238,40 +250,68 @@ def _profile_parameters(item: dict) -> dict:
                     flags.add("credential_reference")
                 walk(child, f"{prefix}{key}.", depth + 1)
         elif isinstance(value, (list, tuple)):
-            for child in list(value)[:20]:
+            for child in value[:20]:
+                if visits >= MAX_PARAM_VISITS:
+                    inspection_incomplete = True
+                    return
+                visits += 1
                 walk(child, prefix, depth + 1)
+            if len(value) > 20:
+                inspection_incomplete = True
 
     parameters = item.get("parameters")
     if isinstance(parameters, dict):
         walk(parameters, "", 0)
     if item.get("credentials"):
         flags.add("credential_reference")
-    return {"keys": keys, "flags": sorted(flags), "truncated": truncated}
+    return {
+        "keys": keys,
+        "flags": sorted(flags),
+        "keys_truncated": keys_truncated,
+        "inspection_incomplete": inspection_incomplete,
+    }
 
 
-def _connection_targets(raw_outs) -> list[str]:
-    """Read destination names from list or n8n-style nested connections."""
+def _connection_targets(raw_outs, budget: int) -> tuple[list[str], int, bool]:
+    """Read a bounded set of destinations and report inspected-item counts."""
     targets: list[str] = []
+    inspected = 0
+    truncated = False
+
+    def target_from(item) -> bool:
+        nonlocal inspected, truncated
+        if inspected >= budget:
+            truncated = True
+            return False
+        inspected += 1
+        if isinstance(item, str) and item.strip():
+            targets.append(item)
+        elif isinstance(item, dict) and isinstance(item.get("node"), str):
+            targets.append(item["node"])
+        elif isinstance(item, dict) and isinstance(item.get("to"), str):
+            targets.append(item["to"])
+        return True
+
     if isinstance(raw_outs, list):
         for item in raw_outs:
-            if isinstance(item, str) and item.strip():
-                targets.append(item)
-            elif isinstance(item, dict) and isinstance(item.get("node"), str):
-                targets.append(item["node"])
-            elif isinstance(item, dict) and isinstance(item.get("to"), str):
-                targets.append(item["to"])
-        return targets
+            if not target_from(item):
+                break
+        return targets, inspected, truncated
     if isinstance(raw_outs, dict):
         main = raw_outs.get("main")
         if isinstance(main, list):
             for group in main:
+                if inspected >= budget:
+                    truncated = True
+                    break
+                inspected += 1
                 items = group if isinstance(group, list) else [group]
                 for item in items:
-                    if isinstance(item, dict) and isinstance(item.get("node"), str):
-                        targets.append(item["node"])
-                    elif isinstance(item, str) and item.strip():
-                        targets.append(item)
-    return targets
+                    if not target_from(item):
+                        break
+                if truncated:
+                    break
+    return targets, inspected, truncated
 
 
 def audit_n8n_workflow(
@@ -327,8 +367,22 @@ def audit_n8n_workflow(
             "summary": {},
         }
 
-    registry = custom_registry or {}
-    reviewed = allowlist or set()
+    if custom_registry is None:
+        registry = {}
+    elif isinstance(custom_registry, dict):
+        registry = custom_registry
+    else:
+        registry = {}
+        errors.append("custom_registry must be an object mapping node types to canonical types")
+
+    if allowlist is None:
+        reviewed = set()
+    elif isinstance(allowlist, (set, frozenset)):
+        reviewed = allowlist
+    else:
+        reviewed = set()
+        errors.append("allowlist must be a set of exact custom node type strings")
+
     packages: dict[str, dict] = {}
     seen: set[str] = set()
 
@@ -360,6 +414,11 @@ def audit_n8n_workflow(
         elif risk == "low" and flags & {"network_access", "filesystem_access"}:
             risk = "medium"
             reasons.append("parameters declare network or filesystem fields")
+        if profile["inspection_incomplete"]:
+            risk = "high"
+            reasons.append(
+                "parameter inspection was incomplete; additional risk-bearing fields may be present"
+            )
 
         mapped = None
         mapped_by = None
@@ -367,9 +426,17 @@ def audit_n8n_workflow(
             status = "supported_subset"
             mapped = SUPPORTED[kind]
         elif isinstance(kind, str) and kind in registry:
-            status = "supported_subset"
-            mapped = registry[kind]
-            mapped_by = "registry"
+            target = registry[kind]
+            if isinstance(target, str) and target in NODE_TYPES:
+                status = "supported_subset"
+                mapped = target
+                mapped_by = "registry"
+            else:
+                status = "custom_unverified" if classification["is_custom"] else "unsupported"
+                errors.append(
+                    f"{name}: custom registry target for {kind!r} is not a supported canonical type"
+                )
+                warnings.append(f"{name}: invalid custom registry mapping; node remains unmapped")
         elif isinstance(kind, str) and kind in REVIEW_REQUIRED:
             status = "manual_review_required"
             warnings.append(f"{name}: {kind} may cause external effects or execute arbitrary code")
@@ -408,8 +475,10 @@ def audit_n8n_workflow(
             "risk_flags": sorted(flags),
             "parameter_keys": profile["keys"],
         }
-        if profile["truncated"]:
+        if profile["keys_truncated"]:
             entry["parameter_keys_truncated"] = True
+        if profile["inspection_incomplete"]:
+            entry["parameter_inspection_incomplete"] = True
         nodes.append(entry)
 
         package_key = classification["package"] or "(unqualified)"
@@ -426,12 +495,28 @@ def audit_n8n_workflow(
         warnings.append("connections must be an object; connection checks were skipped")
         connections = {}
     if isinstance(connections, dict):
-        for source, raw_outs in connections.items():
+        if len(connections) > MAX_CONNECTION_SOURCES:
+            warnings.append(
+                f"connection source limit of {MAX_CONNECTION_SOURCES} reached; "
+                "additional sources were skipped"
+            )
+        inspected_connections = 0
+        source_items = islice(connections.items(), MAX_CONNECTION_SOURCES)
+        for source, raw_outs in source_items:
             if source not in seen:
                 warnings.append(f"connection source not found: {source}")
-            for target in _connection_targets(raw_outs):
+            remaining = MAX_CONNECTION_ITEMS - inspected_connections
+            targets, inspected, truncated = _connection_targets(raw_outs, remaining)
+            inspected_connections += inspected
+            for target in targets:
                 if target not in seen:
                     warnings.append(f"connection destination not found: {target}")
+            if truncated:
+                warnings.append(
+                    f"connection item limit of {MAX_CONNECTION_ITEMS} reached; "
+                    "additional connection checks were skipped"
+                )
+                break
 
     def count(status: str) -> int:
         return sum(1 for node in nodes if node["status"] == status)

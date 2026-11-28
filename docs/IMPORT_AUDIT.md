@@ -48,15 +48,16 @@ report = audit_n8n_workflow(
 )
 ```
 
-- `custom_registry` maps an exact node type to a canonical type. The node becomes `supported_subset` with `mapped_by: "registry"`.
-- `allowlist` marks an exact custom type as `reviewed_custom` without claiming it can run.
+- `custom_registry` maps an exact node type to a canonical type from the simulator's `NODE_TYPES` set. The node becomes `supported_subset` with `mapped_by: "registry"`; unknown targets are rejected and leave the node unmapped.
+- `allowlist` must be a set (or frozenset) of exact type strings. It marks an exact custom type as `reviewed_custom` without claiming it can run.
+- Malformed registry or allowlist containers are reported as audit errors rather than being trusted or causing an exception.
 - `strict_custom=True` turns any unreviewed custom node into an error, which makes the audit usable as a CI gate.
 
 ## Report shape
 
 ```json
 {
-  "audit_version": "2",
+  "audit_version": "3",
   "valid": true,
   "errors": [],
   "warnings": ["CRM: custom node type 'n8n-nodes-acme.crmContact' from n8n-nodes-acme is unverified (risk: high)"],
@@ -89,17 +90,21 @@ report = audit_n8n_workflow(
 ```
 
 `parameter_keys` contains names only. `has_credentials` is a boolean; credential ids, names and values are never read into the report.
+When a parameter scan hits a depth, list, or total-visit limit, the node reports `parameter_inspection_incomplete: true` and its risk is escalated to `high`; omitted fields are not assumed safe. `parameter_keys_truncated` only indicates that the displayed key-name list was capped.
+Audit report version 3 adds the incomplete-inspection marker and conservative risk escalation.
 
 ## Connections
 
-Both the simulator's string lists and n8n's nested `{main: [[{node: ...}]]}` form are understood. Unknown sources and destinations produce warnings rather than silent acceptance.
+Both the simulator's string lists and n8n's nested `{main: [[{node: ...}]]}` form are understood. Unknown sources and destinations produce warnings rather than silent acceptance. Source and connection-item budgets stop oversized connection maps from producing unbounded traversal or report output; a warning records when checks were skipped.
 
 ## Limits
 
 - 2,000 nodes per document; larger documents are rejected.
 - 40 parameter key names per node.
+- 2,000 parameter keys/list entries visited per node.
 - 5 levels of parameter nesting.
 - 20 list items inspected per parameter.
+- 4,000 connection sources and 10,000 connection items per workflow.
 
 ## Legacy importer warning
 

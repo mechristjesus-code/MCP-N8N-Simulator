@@ -30,15 +30,16 @@ The original code was correct never to copy credential values. That behavior is 
 |---|---|
 | `classify_node_type()` | Extracts npm package, short name, namespace (`base`, `core`, `community`, `unknown`) and a risk level with reasons. |
 | New statuses | `custom_unverified` and `reviewed_custom` are distinct from `unsupported` and `manual_review_required`. |
-| `custom_registry` | Exact custom types can be deliberately mapped to a canonical type; the node reports `mapped_by: "registry"`. |
+| `custom_registry` | Exact custom types can be deliberately mapped to a canonical type; targets must belong to `NODE_TYPES`, and malformed containers or targets fail closed. |
 | `allowlist` | Exact custom types can be marked reviewed without claiming a mapping. |
 | `strict_custom` | Turns unreviewed custom nodes into errors for CI use. |
 | Parameter profiling | Reports key names and `code_execution`, `network_access`, `filesystem_access`, `credential_reference` flags without values. |
 | Risk escalation | Declared code parameters escalate any node to `high`. |
 | Package summary | `packages` aggregates node counts and maximum risk per npm package. |
-| Bounded traversal | 2,000 nodes, 40 keys per node, depth 5, 20 list items per parameter. |
-| Connection targets | Both list and n8n `main` shapes are read; unknown destinations are reported. |
-| `audit_version` | Reports now carry a schema version for downstream consumers. |
+| Bounded traversal | 2,000 nodes, 2,000 parameter visits per node, 40 reported keys, depth 5, 20 list items per parameter; incomplete parameter scans escalate risk to `high`. |
+| Connection targets | Both list and n8n `main` shapes are read; traversal is capped at 4,000 sources and 10,000 items, with truncation warnings. |
+| Adversarial budget tests | Deterministic tests prove parameter and connection caps are enforced and incomplete scans are not labeled low-risk. |
+| `audit_version` | Reports carry schema version `3` after adding an incomplete-scan marker and risk escalation. |
 
 ## Recommendations not yet implemented
 
@@ -53,8 +54,8 @@ The original code was correct never to copy credential values. That behavior is 
 4. **Per-type parameter allowlist.** For each reviewed custom type, list the parameter keys the mapping consumes. Unknown keys become warnings; secret-like keys remain errors.
 5. **Detect literal secrets by value pattern**, not only by key name: bearer tokens, private-key blocks, long base64 blobs in URL-like fields. Report the location, never the value.
 6. **Hash credential references.** If a credential id must be surfaced for de-duplication, hash it with a local salt rather than printing the id.
-7. **Fuzz the audit.** Property tests with deeply nested dicts, huge strings, non-string keys and cyclic-free but pathological structures. The current limits are defensive but not yet fuzzed.
-8. **CLI gate.** A `python -m engine.import_audit --strict-custom` entry point with a non-zero exit code would make the audit usable in pre-commit and CI without custom glue.
+7. **Fuzz the audit.** Randomized/property tests with deeply nested dicts, huge strings, non-string keys and cyclic-free pathological structures are still needed beyond the deterministic budget tests.
+8. **CLI gate.** An audit CLI with a non-zero exit code makes the check usable in pre-commit and CI. Implemented in open PR #2 as `audit-n8n --strict-custom`; PR #2 is not yet merged.
 
 ### P2 — supply chain
 

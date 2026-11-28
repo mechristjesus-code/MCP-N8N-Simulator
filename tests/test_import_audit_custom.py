@@ -1,7 +1,8 @@
 import json
 import unittest
+from unittest.mock import patch
 
-from engine.import_audit import MAX_NODES, audit_n8n_workflow, classify_node_type
+from engine.import_audit import AUDIT_VERSION, MAX_NODES, audit_n8n_workflow, classify_node_type
 
 
 class ClassificationTests(unittest.TestCase):
@@ -97,6 +98,28 @@ class CustomAuditTests(unittest.TestCase):
         self.assertEqual(node["mapped_by"], "registry")
         self.assertEqual(result["summary"]["supported"], 2)
 
+    def test_registry_rejects_noncanonical_target(self):
+        result = audit_n8n_workflow(
+            self.document(), custom_registry={"n8n-nodes-acme.crmContact": "execute"}
+        )
+        node = result["nodes"][1]
+        self.assertFalse(result["valid"])
+        self.assertEqual(node["status"], "custom_unverified")
+        self.assertIsNone(node["mapped_type"])
+        self.assertIsNone(node["mapped_by"])
+        self.assertTrue(any("not a supported canonical type" in e for e in result["errors"]))
+
+    def test_malformed_registry_and_allowlist_are_reported_not_crashed(self):
+        result = audit_n8n_workflow(
+            self.document(),
+            custom_registry=["n8n-nodes-acme.crmContact"],
+            allowlist=["n8n-nodes-acme.crmContact"],
+        )
+        self.assertFalse(result["valid"])
+        self.assertTrue(any("custom_registry must be an object" in e for e in result["errors"]))
+        self.assertTrue(any("allowlist must be a set" in e for e in result["errors"]))
+        self.assertEqual(result["nodes"][1]["status"], "custom_unverified")
+
     def test_allowlist_marks_reviewed_without_mapping(self):
         result = audit_n8n_workflow(
             self.document(), allowlist={"n8n-nodes-acme.crmContact"}
@@ -128,6 +151,75 @@ class CustomAuditTests(unittest.TestCase):
         result = audit_n8n_workflow(document)
         self.assertFalse(result["valid"])
         self.assertIn("audit limit", result["errors"][0])
+
+    def test_parameter_visit_budget_marks_incomplete_inspection_high_risk(self):
+        parameters = {f"field_{index}": "value" for index in range(12)}
+        parameters["jsCode"] = "return secretValue;"
+        document = {
+            "nodes": [
+                {"name": "Set", "type": "n8n-nodes-base.set", "parameters": parameters}
+            ],
+            "connections": {},
+        }
+        with patch("engine.import_audit.MAX_PARAM_VISITS", 10):
+            result = audit_n8n_workflow(document)
+
+        self.assertEqual(result["audit_version"], AUDIT_VERSION)
+        node = result["nodes"][0]
+        self.assertEqual(node["risk"], "high")
+        self.assertTrue(node["parameter_inspection_incomplete"])
+        self.assertNotIn("parameter_keys_truncated", node)
+        self.assertNotIn("code_execution", node["risk_flags"])
+        self.assertTrue(
+            any("inspection was incomplete" in reason for reason in node["risk_reasons"])
+        )
+
+    def test_key_name_display_cap_does_not_mark_scan_incomplete(self):
+        document = {
+            "nodes": [
+                {
+                    "name": "Set",
+                    "type": "n8n-nodes-base.set",
+                    "parameters": {f"field_{index}": "value" for index in range(41)},
+                }
+            ],
+            "connections": {},
+        }
+        node = audit_n8n_workflow(document)["nodes"][0]
+        self.assertEqual(node["risk"], "low")
+        self.assertTrue(node["parameter_keys_truncated"])
+        self.assertNotIn("parameter_inspection_incomplete", node)
+
+    def test_connection_item_budget_limits_target_checks(self):
+        document = {
+            "nodes": [{"name": "Start", "type": "n8n-nodes-base.manualTrigger"}],
+            "connections": {"Start": [f"missing_{index}" for index in range(100)]},
+        }
+        with patch("engine.import_audit.MAX_CONNECTION_ITEMS", 10):
+            result = audit_n8n_workflow(document)
+
+        self.assertEqual(
+            sum("connection destination not found" in warning for warning in result["warnings"]),
+            10,
+        )
+        self.assertTrue(
+            any("connection item limit of 10 reached" in warning for warning in result["warnings"])
+        )
+
+    def test_connection_source_budget_limits_source_checks(self):
+        document = {
+            "nodes": [{"name": "Start", "type": "n8n-nodes-base.manualTrigger"}],
+            "connections": {f"missing_source_{index}": [] for index in range(5)},
+        }
+        with patch("engine.import_audit.MAX_CONNECTION_SOURCES", 2):
+            result = audit_n8n_workflow(document)
+
+        self.assertEqual(
+            sum("connection source not found" in warning for warning in result["warnings"]), 2
+        )
+        self.assertTrue(
+            any("connection source limit of 2 reached" in warning for warning in result["warnings"])
+        )
 
     def test_unqualified_unknown_type_stays_unsupported(self):
         result = audit_n8n_workflow(
