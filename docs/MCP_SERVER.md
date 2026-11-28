@@ -4,14 +4,15 @@ The root project can run as a local Model Context Protocol (MCP) server over **s
 
 ## Install and launch
 
-Use Python 3.11 or newer in a virtual environment. Install the optional MCP SDK dependency from the repository root:
+Use Python 3.11 or newer in a virtual environment. The root simulator does not need the MCP SDK for its CLI. On Termux or another shell, prepare the offline environment and explicitly install the optional MCP package with:
 
 ```bash
-python -m pip install -r requirements-mcp.txt
-python -m engine.mcp_server
+bash install.sh
+bash install.sh --mcp
+.venv/bin/python -m engine.mcp_server
 ```
 
-The command runs an MCP stdio process for an MCP host to launch. Do not run it in a normal interactive shell and expect human-readable output: stdout carries the MCP JSON-RPC protocol. Do not redirect protocol stdout to a file or add print statements to the server process. The server does not bind a TCP port or expose an unauthenticated HTTP endpoint.
+The `--mcp` option downloads the SDK from the configured Python package index and therefore requires network access. The default installer does not install Python packages, upgrade pip, or contact remote services. The server command runs an MCP stdio process for an MCP host to launch. Do not run it in a normal interactive shell and expect human-readable output: stdout carries the MCP JSON-RPC protocol. Do not redirect protocol stdout to a file or add print statements to the server process. The server does not bind a TCP port or expose an unauthenticated HTTP endpoint.
 
 A desktop host that supports MCP stdio can use a configuration like this, replacing the paths with the absolute location of the checkout and its Python interpreter:
 
@@ -27,7 +28,7 @@ A desktop host that supports MCP stdio can use a configuration like this, replac
 }
 ```
 
-For Termux, activate the repository virtual environment and launch the same command from the repository root. The host must be able to start a local process; mobile-host support depends on the MCP client application.
+For Termux, configure the host to launch the repository's `.venv/bin/python` with `-m engine.mcp_server` and set the working directory to the repository root. Termux provides the local process, but the MCP client must support starting that process with the Termux executable path; client support is application-specific. This server is not a network service or a background daemon.
 
 ## Available tools
 

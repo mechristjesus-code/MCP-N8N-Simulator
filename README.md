@@ -25,33 +25,33 @@ pkg install -y python git
 git clone https://github.com/mechristjesus-code/MCP-N8N-Simulator.git
 cd MCP-N8N-Simulator
 bash install.sh
-. .venv/bin/activate
-python -m unittest discover -s tests -v
+.venv/bin/python -m unittest discover -s tests -v
+.venv/bin/python -m unittest discover -s releases/v0.9/project/tests -v
 ```
 
-The installer creates a local virtual environment and does not configure or contact remote services. If Termux cannot create a venv, install the Termux Python virtualenv support package and retry.
+`bash install.sh` creates `.venv` and local data directories without installing packages or contacting remote services. The app's CLI and simulator use the Python standard library. If venv creation fails, check that the installed Python includes `venv` support; the script does not download a workaround or alter an existing incomplete `.venv`.
 
 ## Try the local-first MVP
 
 From the repository root, use the CLI to validate, convert, audit, and simulate workflows. Simulation stays offline; the preserved HTTP and MCP nodes are mocks.
 
 ```bash
-python -m engine.cli --help
-python -m engine.cli validate workflows/examples/greeting.json
-python -m engine.cli simulate workflows/examples/greeting.json
-python -m engine.cli simulate workflows/examples/greeting.json \
+.venv/bin/python -m engine.cli --help
+.venv/bin/python -m engine.cli validate workflows/examples/greeting.json
+.venv/bin/python -m engine.cli simulate workflows/examples/greeting.json
+.venv/bin/python -m engine.cli simulate workflows/examples/greeting.json \
   --input-file workflows/examples/input.json
-python -m engine.cli convert tests/fixtures/v07/v06_basic.json \
+.venv/bin/python -m engine.cli convert tests/fixtures/v07/v06_basic.json \
   --output "$TMPDIR/canonical-workflow.json"
-python -m engine.cli audit-n8n tests/fixtures/v07/n8n_export_subset.json
-python -m engine.cli history --limit 10
+.venv/bin/python -m engine.cli audit-n8n tests/fixtures/v07/n8n_export_subset.json
+.venv/bin/python -m engine.cli history --limit 10
 ```
 
 See [Local-first MVP](docs/LOCAL_MVP.md) for command behavior, the local history location, and current feature limits. Do not use credentials or private production payloads in workflows or simulation inputs.
 
 ## Run as a local MCP server
 
-Install the optional MCP SDK with `python -m pip install -r requirements-mcp.txt`, then configure your MCP host to start `python -m engine.mcp_server` from the repository root. The server uses local stdio only; its `mcp_tool` workflow nodes remain simulated and no network or live tool calls are made. See [MCP server setup and safety limits](docs/MCP_SERVER.md) for host configuration, exposed tools, protocol tests, and history privacy.
+The MCP SDK is optional and installation needs access to the configured Python package index. From the repository root, run `bash install.sh --mcp`, then configure an MCP host to start `.venv/bin/python -m engine.mcp_server`. The server uses local stdio only; its `mcp_tool` workflow nodes remain simulated and no network or live tool calls are made by the server. See [MCP server setup and safety limits](docs/MCP_SERVER.md) for host configuration, exposed tools, protocol tests, and history privacy.
 
 ## Verify the v0.7 archive
 
