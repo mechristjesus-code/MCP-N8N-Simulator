@@ -92,6 +92,7 @@ The audit maps only a small known subset, flags potentially external/code-execut
 - [Canonical workflow JSON Schema](schemas/workflow-v1.schema.json)
 - [Local-first MVP](docs/LOCAL_MVP.md)
 - [Physical Android/Termux MCP testing](docs/TERMUX_MCP_TESTING.md)
+- [TermuxHub discovery-catalog integration](docs/TERMUX_HUB.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Import audit](docs/IMPORT_AUDIT.md)
 - [Import audit review and custom-node recommendations](docs/IMPORT_AUDIT_REVIEW.md)
