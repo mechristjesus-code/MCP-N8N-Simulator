@@ -70,6 +70,32 @@ class SimulatorFacadeTests(unittest.TestCase):
         with self.assertRaises(simulator.WorkflowSafetyError):
             simulator.simulate_workflow(workflow)
 
+    def test_credential_pattern_in_free_text_is_refused_without_echoing_value(self):
+        workflow = canonical_workflow()
+        workflow["nodes"][0]["params"]["description"] = (
+            "Authorization: Bearer verySensitiveValue123"
+        )
+        with self.assertRaises(simulator.WorkflowSafetyError) as caught:
+            simulator.simulate_workflow(workflow)
+        self.assertIn("description", str(caught.exception))
+        self.assertNotIn("verySensitiveValue123", str(caught.exception))
+
+    def test_sensitive_query_parameter_in_embedded_url_is_refused(self):
+        workflow = canonical_workflow()
+        workflow["nodes"][0]["params"]["description"] = (
+            "send to https://example.test/hook?page=1&access_token=private-value"
+        )
+        with self.assertRaises(simulator.WorkflowSafetyError) as caught:
+            simulator.simulate_workflow(workflow)
+        self.assertIn("description", str(caught.exception))
+        self.assertNotIn("private-value", str(caught.exception))
+
+    def test_benign_url_query_parameter_is_allowed(self):
+        workflow = canonical_workflow()
+        workflow["nodes"][0]["params"]["endpoint"] = "https://example.test/items?page=2"
+        result = self.run_with_temp_history(workflow)
+        self.assertEqual(result["status"], "completed")
+
     def test_simulated_http_and_mcp_nodes_report_no_network(self):
         workflow = {
             "schema_version": "1.0",

@@ -37,7 +37,7 @@ python -m engine.cli history --limit 10
 
 `engine.simulator.simulate_workflow()` validates canonical input, projects it to the v0.9 runtime shape, then invokes the preserved runtime in `simulation` mode. HTTP mock and MCP tool nodes are simulations: they do not make network calls, invoke tools, or launch processes. There is no live mode in this MVP.
 
-Simulation traces and outputs are written locally to `storage/executions/history.jsonl`, which is ignored by Git. Because history persists workflow results, the simulator refuses common secret-like field names and credential-bearing URLs before execution. This is a conservative heuristic, not a general-purpose secret detector. **Never include credentials, tokens, private data, or production payloads in workflow files or test inputs.**
+Simulation traces and outputs are written locally to `storage/executions/history.jsonl`, which is ignored by Git. Because history persists workflow results, the simulator refuses common secret-like field names, recognizable credential patterns in strings, URL user/password information, and sensitive URL query parameters before execution. Benign query parameters such as `page=2` are allowed. This remains a conservative heuristic, not a general-purpose secret detector; it does not redact values during simulation. **Never include credentials, tokens, private data, or production payloads in workflow files or test inputs.**
 
 ## Current limits
 

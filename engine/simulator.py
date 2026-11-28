@@ -12,7 +12,7 @@ import importlib.util
 import re
 from pathlib import Path
 from types import ModuleType
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlsplit
 
 from .canonical import to_runtime, validate_canonical
 
@@ -36,8 +36,37 @@ _SECRET_KEY_PARTS = frozenset(
         "bearer",
     }
 )
-_URL_KEY_PARTS = frozenset({"url", "uri", "endpoint", "webhook"})
-_URL_SECRET = re.compile(r"(?:[?&](?:token|key|secret|password|auth|signature)=)|(?:://[^/@]+:[^/@]+@)", re.I)
+_SENSITIVE_QUERY_KEYS = frozenset(
+    {
+        "token",
+        "accesstoken",
+        "refreshtoken",
+        "apikey",
+        "key",
+        "secret",
+        "clientsecret",
+        "password",
+        "passwd",
+        "auth",
+        "authorization",
+        "signature",
+        "privatekey",
+        "credential",
+        "bearer",
+    }
+)
+_CREDENTIAL_VALUE_PATTERNS = (
+    re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----", re.I),
+    re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
+    re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{20,})\b"),
+    re.compile(r"\bsk-[A-Za-z0-9_-]{20,}\b"),
+    re.compile(r"\bBearer\s+[A-Za-z0-9._~+/=-]{8,}", re.I),
+    re.compile(
+        r"\b(?:token|secret|password|passwd|api[_-]?key|authorization)\s*[:=]\s*\S+",
+        re.I,
+    ),
+)
+_URL_IN_TEXT = re.compile(r"https?://[^\s\"'<>]+", re.I)
 _RUNTIME: ModuleType | None = None
 
 
@@ -47,6 +76,29 @@ class WorkflowSafetyError(ValueError):
 
 def _key_token(key: str) -> str:
     return re.sub(r"[^a-z0-9]", "", key.lower())
+
+
+def _url_contains_secret(url: str) -> bool:
+    try:
+        parts = urlsplit(url)
+        if parts.username or parts.password:
+            return True
+        return any(
+            _key_token(key) in _SENSITIVE_QUERY_KEYS
+            for key, _ in parse_qsl(parts.query, keep_blank_values=True)
+        )
+    except ValueError:
+        return False
+
+
+def _value_looks_sensitive(value: str) -> bool:
+    if any(pattern.search(value) for pattern in _CREDENTIAL_VALUE_PATTERNS):
+        return True
+    for match in _URL_IN_TEXT.finditer(value):
+        url = match.group(0).rstrip(".,;:!?)]}")
+        if _url_contains_secret(url):
+            return True
+    return False
 
 
 def _sensitive_paths(value: object, path: str = "$", *, limit: int = 20) -> list[str]:
@@ -69,21 +121,17 @@ def _sensitive_paths(value: object, path: str = "$", *, limit: int = 20) -> list
                 if any(part in token for part in _SECRET_KEY_PARTS):
                     hits.append(child_path)
                     continue
-                if token in _URL_KEY_PARTS and isinstance(child, str):
-                    try:
-                        parts = urlsplit(child)
-                        if parts.query or parts.username or parts.password or _URL_SECRET.search(child):
-                            hits.append(child_path)
-                            continue
-                    except ValueError:
-                        # Malformed URL-like values are left for ordinary node validation.
-                        pass
+                if isinstance(child, str) and _value_looks_sensitive(child):
+                    hits.append(child_path)
+                    continue
                 visit(child, child_path)
         elif isinstance(item, list):
             for index, child in enumerate(item):
                 visit(child, f"{current}[{index}]")
                 if len(hits) >= limit:
                     return
+        elif isinstance(item, str) and _value_looks_sensitive(item):
+            hits.append(current)
 
     visit(value, path)
     return hits
