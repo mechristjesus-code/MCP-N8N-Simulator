@@ -35,7 +35,7 @@ class OfflineEditorContractTests(unittest.TestCase):
         self.assertIn("callEngine('/api/validate'", self.js)
         self.assertIn("callEngine('/api/simulate'", self.js)
         self.assertIn("credentials: 'same-origin'", self.js)
-        self.assertNotRegex(self.js, r"fetch\\(\\s*['\"]https?://")
+        self.assertNotRegex(self.js, r'''fetch\(\s*['"]https?://''')
         self.assertIn("Do not enter passwords, tokens, or production credentials.", self.html)
 
     def test_mobile_layout_and_reduced_motion_support_exist(self):
