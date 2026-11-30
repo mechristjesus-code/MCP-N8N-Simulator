@@ -74,7 +74,7 @@
           <div id="node-layer" class="node-layer"></div>
         </div>
       </div>
-      <p class="canvas-note">This editor stores workflow JSON in this browser only. It does not execute workflows or make network requests.</p>
+      <p class="canvas-note">Workflow drafts stay in this browser. Validation and simulation run through the local Python engine; live external actions are disabled.</p>
     </section>
 
     <aside class="inspector" aria-label="Selected node properties">
@@ -107,7 +107,7 @@
 
   <footer>
     <p id="status" role="status" aria-live="polite">Ready · Local-only editor</p>
-    <p>Use <code>python -m engine.cli validate</code> and <code>simulate</code> after exporting.</p>
+    <p>Validation and simulation use the local engine. Export JSON for backups or CLI use.</p>
   </footer>
 </body>
 </html>
