@@ -76,6 +76,17 @@ class OfflineEditorServerTests(unittest.TestCase):
             self.assertEqual(response.status, 200)
             self.assertTrue(report["valid"])
 
+    def test_api_rejects_invalid_host_header(self):
+        request = urllib.request.Request(
+            self.origin + "/api/validate",
+            data=b'{"workflow":{}}',
+            headers={"Content-Type": "application/json", "Host": "127.0.0.1:1"},
+            method="POST",
+        )
+        with self.assertRaises(urllib.error.HTTPError) as caught:
+            urllib.request.urlopen(request, timeout=3)
+        self.assertEqual(caught.exception.code, 403)
+
     def test_api_rejects_foreign_origin_and_non_api_post(self):
         request = urllib.request.Request(
             self.origin + "/api/validate",
