@@ -13,6 +13,8 @@ jobs:
           python-version: '3.11'
       - name: Test v1.1 repository foundation
         run: python -m unittest discover -s tests -v
+      - name: Syntax-check offline editor JavaScript
+        run: node --check editor/app.js
       - name: Test recovered v0.9 runtime snapshot
         working-directory: releases/v0.9/project
         run: python -m unittest discover -s tests -v
