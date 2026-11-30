@@ -128,7 +128,7 @@ class LocalWorkerManagerTests(unittest.TestCase):
 
         def blocking_execute(node, inputs, mode):
             entered.set()
-            release.wait(2)
+            release.wait(10)
             return {"ok": True}
 
         manager = LocalWorkerManager(self.journal, self.manager.checkpoint_dir, execute_node=blocking_execute)
