@@ -122,6 +122,25 @@ class LocalWorkerManagerTests(unittest.TestCase):
         self.assertEqual(recovered[0]["state"], "interrupted")
         self.assertEqual(recovered[0]["events"][-1]["reason_code"], "PROCESS_RESTARTED")
 
+    def test_active_worker_limit_is_bounded(self):
+        entered = threading.Event()
+        release = threading.Event()
+
+        def blocking_execute(node, inputs, mode):
+            entered.set()
+            release.wait(2)
+            return {"ok": True}
+
+        manager = LocalWorkerManager(self.journal, self.manager.checkpoint_dir, execute_node=blocking_execute)
+        first = manager.start(workflow())
+        second = manager.start(workflow())
+        self.assertTrue(entered.wait(2))
+        with self.assertRaisesRegex(WorkerError, "worker limit reached"):
+            manager.start(workflow())
+        release.set()
+        self.wait_state(first["id"], {"completed"})
+        self.wait_state(second["id"], {"completed"})
+
     def test_secret_bearing_workflows_are_rejected_before_checkpointing(self):
         unsafe = workflow()
         unsafe["nodes"][0]["params"]["api_token"] = "not-for-storage"

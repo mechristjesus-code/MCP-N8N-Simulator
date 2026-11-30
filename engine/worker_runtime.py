@@ -23,6 +23,7 @@ from .canonical import validate_canonical
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_CHECKPOINT_DIR = ROOT / "storage" / "execution-control" / "checkpoints"
 MAX_CHECKPOINT_BYTES = 8 * 1024 * 1024
+MAX_ACTIVE_WORKERS = 2
 
 
 class WorkerError(ValueError):
@@ -123,7 +124,14 @@ class LocalWorkerManager:
         execute = self._execute_node or runtime._execute
         return execute, runtime._edges
 
+    def _ensure_capacity(self) -> None:
+        with self._lock:
+            active = sum(1 for worker in self._workers.values() if worker["thread"].is_alive())
+            if active >= MAX_ACTIVE_WORKERS:
+                raise WorkerError(f"local worker limit reached ({MAX_ACTIVE_WORKERS}); wait for an active execution to finish")
+
     def start(self, workflow: object, *, input_data: object = None, max_steps: int = 500) -> dict:
+        self._ensure_capacity()
         document = _copy_json(workflow)
         payload = _copy_json(input_data)
         validation = validate_canonical(document)
@@ -160,6 +168,9 @@ class LocalWorkerManager:
             current = self._workers.get(execution_id)
             if current and current["thread"].is_alive():
                 raise WorkerError("worker is already active")
+            active = sum(1 for worker in self._workers.values() if worker["thread"].is_alive())
+            if active >= MAX_ACTIVE_WORKERS:
+                raise WorkerError(f"local worker limit reached ({MAX_ACTIVE_WORKERS})")
             control = {"pause": threading.Event(), "cancel": threading.Event(), "wake": threading.Event()}
             thread = threading.Thread(
                 target=self._run,
@@ -336,6 +347,7 @@ class LocalWorkerManager:
                 worker["pause"].clear()
                 worker["wake"].set()
                 return self.journal.get(execution_id)
+        self._ensure_capacity()
         record = self.journal.get(execution_id)
         if record is None or record["state"] not in {"paused", "interrupted"}:
             raise WorkerError("only paused or interrupted executions can be resumed")
