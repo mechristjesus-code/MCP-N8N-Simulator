@@ -57,8 +57,8 @@ Then open `http://127.0.0.1:8090/` on the same device. The editor's **Validate w
 ## Testing
 
 ```bash
-python -m unittest tests.test_editor_api -v
-python -m unittest tests.test_editor_server -v
+python -m unittest discover -s tests -p 'test_editor_api.py' -v
+python -m unittest discover -s tests -p 'test_editor_server.py' -v
 ```
 
 These tests exercise request validation, size limits, API dispatch, simulation-facade delegation, loopback Host/Origin checks, and the HTTP server boundary. Full project tests should also run before the pull request is considered ready.
