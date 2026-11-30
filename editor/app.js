@@ -291,6 +291,7 @@
     });
     const result = await response.json();
     if (!response.ok) {
+      showRuntimeResult(result);
       const detail = Array.isArray(result.errors) ? result.errors.join('; ') : (result.error || result.status || 'Request failed');
       throw new Error(detail);
     }
