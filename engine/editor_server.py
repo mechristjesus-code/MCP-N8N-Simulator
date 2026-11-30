@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import argparse
-import json
 import stat
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -56,7 +55,15 @@ def handler_factory(editor_dir: str | Path = EDITOR_DIR):
             try:
                 host = self.headers.get("Host", "")
                 parsed = urlsplit("//" + host)
-                return parsed.hostname == "127.0.0.1" and parsed.port == self.server.server_port
+                return (
+                    parsed.username is None
+                    and parsed.password is None
+                    and parsed.path == ""
+                    and not parsed.query
+                    and not parsed.fragment
+                    and parsed.hostname == "127.0.0.1"
+                    and parsed.port == self.server.server_port
+                )
             except ValueError:
                 return False
 
