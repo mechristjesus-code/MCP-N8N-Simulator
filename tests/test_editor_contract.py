@@ -34,6 +34,8 @@ class OfflineEditorContractTests(unittest.TestCase):
         self.assertIn("fetch(path", self.js)
         self.assertIn("callEngine('/api/validate'", self.js)
         self.assertIn("callEngine('/api/simulate'", self.js)
+        self.assertIn("fetch('/api/history?limit=20'", self.js)
+        self.assertIn("workflow outputs and payloads are not shown", self.html)
         self.assertIn("credentials: 'same-origin'", self.js)
         self.assertNotRegex(self.js, r'''fetch\(\s*['"]https?://''')
         self.assertIn("Do not enter passwords, tokens, or production credentials.", self.html)
