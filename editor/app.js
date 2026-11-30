@@ -281,9 +281,56 @@
   }
   $('add-node').addEventListener('click', () => addNode($('node-type').value));
   $('connect-nodes').addEventListener('click', connectSelected);
-  $('validate-workflow').addEventListener('click', () => {
-    const result = validate();
-    status(result.valid ? 'Workflow structure is valid. Export and run the Python CLI for authoritative validation.' : 'Validation errors: ' + result.errors.join('; '), result.valid ? 'good' : 'error');
+  async function callEngine(path, payload) {
+    const response = await fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      credentials: 'same-origin',
+      cache: 'no-store'
+    });
+    const result = await response.json();
+    if (!response.ok) {
+      const detail = Array.isArray(result.errors) ? result.errors.join('; ') : (result.error || result.status || 'Request failed');
+      throw new Error(detail);
+    }
+    return result;
+  }
+  function showRuntimeResult(result) {
+    const panel = $('runtime-result');
+    panel.hidden = false;
+    panel.textContent = JSON.stringify(result, null, 2);
+  }
+  $('validate-workflow').addEventListener('click', async () => {
+    state.name = $('workflow-name').value.trim() || 'Untitled workflow';
+    const button = $('validate-workflow');
+    button.disabled = true;
+    status('Running authoritative engine validation on this device…');
+    try {
+      const result = await callEngine('/api/validate', { workflow: snapshot() });
+      showRuntimeResult(result);
+      status(result.valid ? 'Engine validation passed.' : 'Engine validation reported errors.', result.valid ? 'good' : 'error');
+    } catch (error) {
+      status('Engine validation failed: ' + error.message, 'error');
+    } finally {
+      button.disabled = false;
+    }
+  });
+  $('simulate-workflow').addEventListener('click', async () => {
+    state.name = $('workflow-name').value.trim() || 'Untitled workflow';
+    const button = $('simulate-workflow');
+    button.disabled = true;
+    status('Running offline simulation. No live MCP or network actions are available…');
+    try {
+      const result = await callEngine('/api/simulate', { workflow: snapshot(), max_steps: 500 });
+      showRuntimeResult(result);
+      const completed = result.status === 'completed';
+      status(completed ? 'Offline simulation completed.' : 'Simulation did not complete: ' + (result.error || result.status), completed ? 'good' : 'error');
+    } catch (error) {
+      status('Offline simulation refused: ' + error.message, 'error');
+    } finally {
+      button.disabled = false;
+    }
   });
   $('save-workflow').addEventListener('click', saveLocal);
   $('export-workflow').addEventListener('click', exportJson);
