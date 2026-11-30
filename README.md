@@ -85,6 +85,11 @@ python -m engine.editor_server --host 127.0.0.1 --port 8090
 
 Then open `http://127.0.0.1:8090/` on the same device. The server is loopback-only and serves an allowlisted set of static assets. Exported files should be validated and simulated through `engine.cli`; the editor itself does not execute workflows. See [Offline Mobile Workflow Editor](docs/VISUAL_EDITOR.md).
 
+
+## Local editor and runtime API
+
+The offline editor now includes **Validate with engine** and **Simulate offline** controls. These use a same-origin API served by the local editor process at `127.0.0.1`; requests are size-limited and restricted to JSON. Validation calls the canonical validator. Simulation delegates only to the existing offline simulation facade, which keeps HTTP and MCP nodes mocked. The API does not provide live integrations, remote access, or workflow-file writes. See [Editor runtime API](docs/EDITOR_RUNTIME_API.md).
+
 ## Safety defaults
 
 - Audit/import is not execution.
@@ -102,6 +107,7 @@ Then open `http://127.0.0.1:8090/` on the same device. The server is loopback-on
 - [Canonical workflow JSON Schema](schemas/workflow-v1.schema.json)
 - [Local-first MVP](docs/LOCAL_MVP.md)
 - [Offline Mobile Workflow Editor](docs/VISUAL_EDITOR.md)
+- [Editor runtime API](docs/EDITOR_RUNTIME_API.md)
 - [Physical Android/Termux MCP testing](docs/TERMUX_MCP_TESTING.md)
 - [TermuxHub discovery-catalog integration](docs/TERMUX_HUB.md)
 - [Android integration architecture and boundaries](docs/ANDROID_INTEGRATION.md)

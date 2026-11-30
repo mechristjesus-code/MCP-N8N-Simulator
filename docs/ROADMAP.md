@@ -24,7 +24,8 @@ The long-term goal is a local-first, MCP-centered workflow automation platform w
 
 ## v1.3 — workflow authoring and editor/runtime integration
 - [x] Provide a mobile-first offline editor prototype with canonical JSON import/export, node placement, and client-side structural checks.
-- [ ] Connect the editor to a documented local API for authoritative validation, simulation, and execution-trace inspection.
+- [x] Connect the editor to a documented, bounded loopback API for authoritative validation and offline simulation.
+- [ ] Add per-node execution-trace inspection and error-focused views.
 - [ ] Preserve IDs, branch labels, parameters and layout across editing, import and export.
 - [ ] Add run-trace inspection and per-node input/output/error views.
 - [ ] Add a prioritized capability/compatibility matrix for common n8n workflow patterns.
