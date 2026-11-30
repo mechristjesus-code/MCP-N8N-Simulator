@@ -29,8 +29,13 @@ class OfflineEditorContractTests(unittest.TestCase):
             self.assertIn(feature, self.js)
 
     def test_editor_does_not_expose_network_or_dynamic_code_execution(self):
-        for forbidden in ("fetch(", "XMLHttpRequest", "WebSocket", "EventSource", "eval(", "new Function", "window.open"):
+        for forbidden in ("XMLHttpRequest", "WebSocket", "EventSource", "eval(", "new Function", "window.open"):
             self.assertNotIn(forbidden, self.js)
+        self.assertIn("fetch(path", self.js)
+        self.assertIn("callEngine('/api/validate'", self.js)
+        self.assertIn("callEngine('/api/simulate'", self.js)
+        self.assertIn("credentials: 'same-origin'", self.js)
+        self.assertNotRegex(self.js, r"fetch\\(\\s*['\"]https?://")
         self.assertIn("Do not enter passwords, tokens, or production credentials.", self.html)
 
     def test_mobile_layout_and_reduced_motion_support_exist(self):
