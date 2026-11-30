@@ -46,6 +46,7 @@
     </select>
     <button id="validate-workflow">Validate with engine</button>
     <button id="simulate-workflow" class="primary">Simulate offline</button>
+    <button id="refresh-history">Recent runs</button>
     <button id="save-workflow">Save locally</button>
     <button id="export-workflow">Export JSON</button>
     <label class="file-button" for="import-file">Import JSON</label>
@@ -104,6 +105,14 @@
   </main>
 
   <pre id="runtime-result" class="runtime-result" hidden aria-live="polite"></pre>
+
+  <section id="history-panel" class="history-panel" hidden aria-label="Recent execution history">
+    <div class="history-heading">
+      <div><h2>Recent simulation runs</h2><p>Read-only summary · workflow outputs and payloads are not shown</p></div>
+      <button id="close-history" class="quiet" type="button">Close</button>
+    </div>
+    <div id="history-list" class="history-list" aria-live="polite"></div>
+  </section>
 
   <footer>
     <p id="status" role="status" aria-live="polite">Ready · Local-only editor</p>
