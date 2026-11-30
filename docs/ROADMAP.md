@@ -23,7 +23,8 @@ The long-term goal is a local-first, MCP-centered workflow automation platform w
 - [ ] Run the new end-to-end checks in GitHub Actions and document any runtime gaps found.
 
 ## v1.3 — workflow authoring and editor/runtime integration
-- [ ] Provide a local workflow editor and documented local API around the canonical contract.
+- [x] Provide a mobile-first offline editor prototype with canonical JSON import/export, node placement, and client-side structural checks.
+- [ ] Connect the editor to a documented local API for authoritative validation, simulation, and execution-trace inspection.
 - [ ] Preserve IDs, branch labels, parameters and layout across editing, import and export.
 - [ ] Add run-trace inspection and per-node input/output/error views.
 - [ ] Add a prioritized capability/compatibility matrix for common n8n workflow patterns.

@@ -75,6 +75,16 @@ print(report)
 
 The audit maps only a small known subset, flags potentially external/code-execution nodes for manual review, classifies community node packages and their declared parameter surface, and never copies parameter or credential values. Custom types can be reviewed through `custom_registry`, `allowlist` or `strict_custom`; see [Import audit](docs/IMPORT_AUDIT.md).
 
+## Open the offline visual workflow editor
+
+The mobile-first editor is a local static application with canonical JSON import/export, node placement, connection editing, browser-local drafts, and client-side checks. Start it with:
+
+```bash
+python -m engine.editor_server --host 127.0.0.1 --port 8090
+```
+
+Then open `http://127.0.0.1:8090/` on the same device. The server is loopback-only and serves an allowlisted set of static assets. Exported files should be validated and simulated through `engine.cli`; the editor itself does not execute workflows. See [Offline Mobile Workflow Editor](docs/VISUAL_EDITOR.md).
+
 ## Safety defaults
 
 - Audit/import is not execution.
@@ -91,6 +101,7 @@ The audit maps only a small known subset, flags potentially external/code-execut
 - [Canonical workflow contract](docs/WORKFLOW_CONTRACT.md)
 - [Canonical workflow JSON Schema](schemas/workflow-v1.schema.json)
 - [Local-first MVP](docs/LOCAL_MVP.md)
+- [Offline Mobile Workflow Editor](docs/VISUAL_EDITOR.md)
 - [Physical Android/Termux MCP testing](docs/TERMUX_MCP_TESTING.md)
 - [TermuxHub discovery-catalog integration](docs/TERMUX_HUB.md)
 - [Android integration architecture and boundaries](docs/ANDROID_INTEGRATION.md)

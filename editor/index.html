@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <title>MCP-N8N-Simulator · Offline Workflow Editor</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <p class="eyebrow">LOCAL-FIRST · OFFLINE</p>
+      <h1>Workflow Studio</h1>
+      <p class="subhead">Visual editor prototype · Canonical workflow v1</p>
+    </div>
+    <span class="local-pill"> <span class="dot"></span> Device only </span>
+  </header>
+
+  <section class="toolbar" aria-label="Workflow actions">
+    <label class="workflow-label" for="workflow-name">Workflow name</label>
+    <input id="workflow-name" maxlength="120" value="New workflow" autocomplete="off">
+    <label for="node-type" class="sr-only">Node type</label>
+    <select id="node-type">
+      <option value="trigger">Trigger</option>
+      <option value="set">Set</option>
+      <option value="if">IF</option>
+      <option value="switch">Switch</option>
+      <option value="merge">Merge</option>
+      <option value="collect">Collect</option>
+      <option value="filter">Filter</option>
+      <option value="split">Split</option>
+      <option value="http_mock">HTTP mock</option>
+      <option value="mcp_tool">MCP tool simulation</option>
+      <option value="fail">Fail</option>
+      <option value="noop">No-op</option>
+    </select>
+    <button id="add-node" class="primary">Add node</button>
+    <button id="connect-nodes">Connect selected</button>
+    <label for="branch-label" class="sr-only">Connection branch label</label>
+    <select id="branch-label" aria-label="Connection branch label">
+      <option value="">Default edge</option>
+      <option value="true">true</option>
+      <option value="false">false</option>
+    </select>
+    <button id="validate-workflow">Validate</button>
+    <button id="save-workflow">Save locally</button>
+    <button id="export-workflow">Export JSON</button>
+    <label class="file-button" for="import-file">Import JSON</label>
+    <input id="import-file" type="file" accept="application/json,.json" hidden>
+    <button id="new-workflow" class="quiet">New</button>
+  </section>
+
+  <main class="workspace">
+    <section class="canvas-panel" aria-label="Workflow canvas">
+      <div class="canvas-heading">
+        <div>
+          <h2>Canvas</h2>
+          <p>Tap two nodes to select a connection. Drag cards to arrange them.</p>
+        </div>
+        <span id="node-count" class="count-pill">0 nodes</span>
+      </div>
+      <div class="canvas-scroll">
+        <div id="canvas" class="canvas">
+          <svg id="edges" class="edges" width="1400" height="1000" viewBox="0 0 1400 1000" aria-hidden="true">
+            <defs>
+              <marker id="edge-arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+                <path d="M0,0 L0,6 L6,3 z"></path>
+              </marker>
+            </defs>
+          </svg>
+          <div id="node-layer" class="node-layer"></div>
+        </div>
+      </div>
+      <p class="canvas-note">This editor stores workflow JSON in this browser only. It does not execute workflows or make network requests.</p>
+    </section>
+
+    <aside class="inspector" aria-label="Selected node properties">
+      <h2>Node inspector</h2>
+      <p id="inspector-empty" class="muted">Select a node to inspect its properties.</p>
+      <div id="inspector-fields" hidden>
+        <label for="node-name">Node name</label>
+        <input id="node-name" maxlength="100">
+        <label for="node-params">Parameters (JSON object)</label>
+        <textarea id="node-params" rows="9" spellcheck="false">{}</textarea>
+        <div class="inspector-actions">
+          <button id="set-start">Set as start node</button>
+          <button id="delete-node" class="danger">Delete node</button>
+        </div>
+        <p id="node-inspector-status" class="muted" aria-live="polite"></p>
+      </div>
+      <div class="legend">
+        <h3>Safety boundary</h3>
+        <ul>
+          <li>HTTP and MCP nodes are labels only; they are not executed here.</li>
+          <li>Unknown node types are rejected during validation.</li>
+          <li>Do not enter passwords, tokens, or production credentials.</li>
+          <li>Exported workflows must be reviewed before simulation.</li>
+        </ul>
+      </div>
+    </aside>
+  </main>
+
+  <footer>
+    <p id="status" role="status" aria-live="polite">Ready · Local-only editor</p>
+    <p>Use <code>python -m engine.cli validate</code> and <code>simulate</code> after exporting.</p>
+  </footer>
+</body>
+</html>
