@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import json
 import threading
+import tempfile
 import unittest
 import urllib.error
 import urllib.request
-import tempfile
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
@@ -12,6 +13,16 @@ from engine.editor_server import handler_factory, resolve_asset_path, validate_b
 
 
 class OfflineEditorServerTests(unittest.TestCase):
+    def setUp(self):
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), handler_factory())
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.thread.join, 2)
+        self.addCleanup(self.server.shutdown)
+        self.origin = f"http://127.0.0.1:{self.server.server_address[1]}"
+        self.url = self.origin + "/"
+
     def test_allowlist_serves_only_known_assets(self):
         path, content_type = resolve_asset_path("/")
         self.assertEqual(path.name, "index.html")
@@ -36,24 +47,50 @@ class OfflineEditorServerTests(unittest.TestCase):
             with self.subTest(host=host), self.assertRaises(ValueError):
                 validate_bind_host(host)
 
-    def test_http_server_serves_static_assets_with_security_headers(self):
-        server = ThreadingHTTPServer(("127.0.0.1", 0), handler_factory())
-        thread = threading.Thread(target=server.serve_forever, daemon=True)
-        thread.start()
-        self.addCleanup(server.server_close)
-        self.addCleanup(thread.join, 2)
-        self.addCleanup(server.shutdown)
-        url = f"http://127.0.0.1:{server.server_address[1]}/"
-        with urllib.request.urlopen(url, timeout=3) as response:
+    def test_static_assets_have_security_headers(self):
+        with urllib.request.urlopen(self.url, timeout=3) as response:
             body = response.read().decode("utf-8")
             self.assertEqual(response.status, 200)
             self.assertIn("Workflow Studio", body)
             self.assertEqual(response.headers["Cache-Control"], "no-store")
             self.assertIn("frame-ancestors 'none'", response.headers["Content-Security-Policy"])
-        request = urllib.request.Request(url, data=b"not accepted", method="POST")
+            self.assertIn("connect-src 'self'", response.headers["Content-Security-Policy"])
+
+    def test_local_api_validates_canonical_workflow(self):
+        workflow = {
+            "schema_version": "1.0",
+            "id": "http-api-test",
+            "name": "HTTP API test",
+            "start": "start",
+            "nodes": [{"id": "start", "name": "Start", "type": "trigger", "params": {}}],
+            "connections": {},
+        }
+        request = urllib.request.Request(
+            self.origin + "/api/validate",
+            data=json.dumps({"workflow": workflow}).encode("utf-8"),
+            headers={"Content-Type": "application/json", "Origin": self.origin},
+            method="POST",
+        )
+        with urllib.request.urlopen(request, timeout=3) as response:
+            report = json.loads(response.read().decode("utf-8"))
+            self.assertEqual(response.status, 200)
+            self.assertTrue(report["valid"])
+
+    def test_api_rejects_foreign_origin_and_non_api_post(self):
+        request = urllib.request.Request(
+            self.origin + "/api/validate",
+            data=b'{"workflow":{}}',
+            headers={"Content-Type": "application/json", "Origin": "http://example.com"},
+            method="POST",
+        )
         with self.assertRaises(urllib.error.HTTPError) as caught:
             urllib.request.urlopen(request, timeout=3)
-        self.assertEqual(caught.exception.code, 405)
+        self.assertEqual(caught.exception.code, 403)
+
+        request = urllib.request.Request(self.url, data=b"{}", method="POST")
+        with self.assertRaises(urllib.error.HTTPError) as caught:
+            urllib.request.urlopen(request, timeout=3)
+        self.assertEqual(caught.exception.code, 404)
 
 
 if __name__ == "__main__":
