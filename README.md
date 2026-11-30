@@ -77,18 +77,18 @@ The audit maps only a small known subset, flags potentially external/code-execut
 
 ## Open the offline visual workflow editor
 
-The mobile-first editor is a local static application with canonical JSON import/export, node placement, connection editing, browser-local drafts, and client-side checks. Start it with:
+The mobile-first editor provides canonical JSON import/export, node placement, connection editing, browser-local drafts, engine-backed validation, offline simulation, and a read-only recent-run view. Start it with:
 
 ```bash
 python -m engine.editor_server --host 127.0.0.1 --port 8090
 ```
 
-Then open `http://127.0.0.1:8090/` on the same device. The server is loopback-only and serves an allowlisted set of static assets. Exported files should be validated and simulated through `engine.cli`; the editor itself does not execute workflows. See [Offline Mobile Workflow Editor](docs/VISUAL_EDITOR.md).
+Then open `http://127.0.0.1:8090/` on the same device. The server is loopback-only and serves an allowlisted set of static assets plus bounded same-origin API routes. Simulation uses the preserved offline runtime; HTTP and MCP nodes remain mocks. The history view excludes workflow outputs and payloads. See [Offline Mobile Workflow Editor](docs/VISUAL_EDITOR.md) and [Editor runtime API](docs/EDITOR_RUNTIME_API.md).
 
 
 ## Local editor and runtime API
 
-The offline editor now includes **Validate with engine** and **Simulate offline** controls. These use a same-origin API served by the local editor process at `127.0.0.1`; requests are size-limited and restricted to JSON. Validation calls the canonical validator. Simulation delegates only to the existing offline simulation facade, which keeps HTTP and MCP nodes mocked. The API does not provide live integrations, remote access, or workflow-file writes. See [Editor runtime API](docs/EDITOR_RUNTIME_API.md).
+The offline editor includes **Validate with engine**, **Simulate offline**, and **Recent runs** controls. These use a same-origin API served by the local editor process at `127.0.0.1`; requests are size-limited and restricted to JSON. Validation calls the canonical validator. Simulation delegates only to the existing offline simulation facade, which keeps HTTP and MCP nodes mocked. The history endpoint exposes only run metadata and bounded node-state summaries, not workflow outputs or payloads. The API does not provide live integrations, remote access, or workflow-file writes. See [Editor runtime API](docs/EDITOR_RUNTIME_API.md).
 
 ## Safety defaults
 
