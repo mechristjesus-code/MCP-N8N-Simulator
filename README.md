@@ -75,6 +75,18 @@ print(report)
 
 The audit maps only a small known subset, flags potentially external/code-execution nodes for manual review, classifies community node packages and their declared parameter surface, and never copies parameter or credential values. Custom types can be reviewed through `custom_registry`, `allowlist` or `strict_custom`; see [Import audit](docs/IMPORT_AUDIT.md).
 
+## Execution lifecycle journal (v1.0 groundwork)
+
+A local metadata-only execution journal is available through:
+
+```bash
+python -m engine.execution_cli --help
+python -m engine.execution_cli create --workflow-id example-flow
+python -m engine.execution_cli list --limit 20
+```
+
+It records versioned simulation lifecycle states with private local storage, atomic writes, file locking, and explicit interrupted-run recovery. It stores workflow IDs and state metadata only—not workflow payloads, credentials, or outputs. This is a control-plane foundation: pause/resume/cancel/retry update journal state only and do not signal an active worker or execute a workflow. See [Execution Control Journal](docs/EXECUTION_CONTROL.md).
+
 ## Safety defaults
 
 - Audit/import is not execution.
@@ -91,6 +103,7 @@ The audit maps only a small known subset, flags potentially external/code-execut
 - [Canonical workflow contract](docs/WORKFLOW_CONTRACT.md)
 - [Canonical workflow JSON Schema](schemas/workflow-v1.schema.json)
 - [Local-first MVP](docs/LOCAL_MVP.md)
+- [Execution Control Journal](docs/EXECUTION_CONTROL.md)
 - [Physical Android/Termux MCP testing](docs/TERMUX_MCP_TESTING.md)
 - [TermuxHub discovery-catalog integration](docs/TERMUX_HUB.md)
 - [Android integration architecture and boundaries](docs/ANDROID_INTEGRATION.md)
