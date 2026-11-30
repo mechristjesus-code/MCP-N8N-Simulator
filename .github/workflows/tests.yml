@@ -16,6 +16,10 @@ jobs:
       - name: Test recovered v0.9 runtime snapshot
         working-directory: releases/v0.9/project
         run: python -m unittest discover -s tests -v
-      - name: Compile worker and dashboard Python modules\n        run: python -m compileall -q engine tests\n      - name: Syntax-check dashboard JavaScript\n        run: node --check dashboard/dashboard.js\n      - name: Compile recovered v0.9 runtime
+      - name: Compile worker and dashboard Python modules
+        run: python -m compileall -q engine tests
+      - name: Syntax-check dashboard JavaScript
+        run: node --check dashboard/dashboard.js
+      - name: Compile recovered v0.9 runtime
         working-directory: releases/v0.9/project
         run: python -m compileall -q .
