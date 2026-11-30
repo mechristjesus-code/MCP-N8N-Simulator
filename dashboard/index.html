@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>MCP-N8N Local Execution Dashboard</title>
+<link rel="stylesheet" href="/dashboard.css">
+</head>
+<body>
+<header><div><p class="eyebrow">LOCAL-FIRST · OFFLINE SIMULATION</p><h1>Execution dashboard</h1><p class="muted">Worker lifecycle, checkpoints and explicit recovery controls</p></div><span class="local">127.0.0.1 only</span></header>
+<main>
+<section class="panel controls">
+<label for="token">Local control token</label><input id="token" type="password" autocomplete="off" placeholder="Paste token printed by the server">
+<label for="workflow">Canonical workflow JSON</label><textarea id="workflow" spellcheck="false" rows="12" placeholder='{"schema_version":"1.0","id":"demo","name":"Demo","start":"start","nodes":[{"id":"start","type":"trigger","params":{}}],"connections":{}}'></textarea>
+<div class="actions"><button id="start">Start simulation</button><button class="secondary" id="recover">Mark stale workers interrupted</button><button class="secondary" id="refresh">Refresh</button></div>
+<p id="notice" role="status" aria-live="polite" class="muted">No remote services or live integrations are available.</p>
+</section>
+<section><div class="section-head"><h2>Recent executions</h2><span id="count" class="muted">0 records</span></div><div id="executions" class="execution-list"><p class="muted">Connect with the local token to load executions.</p></div></section>
+</main>
+<script src="/dashboard.js" defer></script>
+</body></html>

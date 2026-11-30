@@ -85,7 +85,21 @@ python -m engine.execution_cli create --workflow-id example-flow
 python -m engine.execution_cli list --limit 20
 ```
 
-It records versioned simulation lifecycle states with private local storage, atomic writes, file locking, and explicit interrupted-run recovery. It stores workflow IDs and state metadata only—not workflow payloads, credentials, or outputs. This is a control-plane foundation: pause/resume/cancel/retry update journal state only and do not signal an active worker or execute a workflow. See [Execution Control Journal](docs/EXECUTION_CONTROL.md).
+It records versioned lifecycle states with private local storage, atomic writes, file locking, and optimistic version checks. The cooperative worker layer now signals active local simulation workers and persists node-boundary checkpoints. The journal itself remains metadata-only; checkpoint files separately contain workflow and simulated output state. See [Execution Control Journal](docs/EXECUTION_CONTROL.md) and [Worker lifecycle and dashboard](docs/WORKER_DASHBOARD.md).
+
+## Local worker lifecycle and execution dashboard (v1.0)
+
+The worker control plane now runs canonical workflows through cooperative local worker threads using the pinned v0.9 simulation primitives. It supports node-boundary pause/resume/cancel, atomic checkpoints, explicit interrupted-run recovery, and a local execution dashboard.
+
+Start the loopback-only dashboard:
+
+```bash
+python -m engine.worker_server --host 127.0.0.1 --port 8766
+```
+
+Open `http://127.0.0.1:8766/` on the same device and paste the one-time control token printed by the server. A process restart never auto-resumes a workflow: first mark stale workers interrupted, then explicitly resume an individual checkpoint.
+
+The worker refuses likely secret-bearing workflow/input fields and does not expose live HTTP, shell, or MCP execution. Pause and cancel are cooperative at node boundaries. If a process dies during a node, that node may be replayed once on explicit recovery; this is safe only for the current offline simulation nodes. See [Worker lifecycle and dashboard](docs/WORKER_DASHBOARD.md).
 
 ## Safety defaults
 
@@ -104,6 +118,7 @@ It records versioned simulation lifecycle states with private local storage, ato
 - [Canonical workflow JSON Schema](schemas/workflow-v1.schema.json)
 - [Local-first MVP](docs/LOCAL_MVP.md)
 - [Execution Control Journal](docs/EXECUTION_CONTROL.md)
+- [Worker lifecycle and dashboard](docs/WORKER_DASHBOARD.md)
 - [Physical Android/Termux MCP testing](docs/TERMUX_MCP_TESTING.md)
 - [TermuxHub discovery-catalog integration](docs/TERMUX_HUB.md)
 - [Android integration architecture and boundaries](docs/ANDROID_INTEGRATION.md)

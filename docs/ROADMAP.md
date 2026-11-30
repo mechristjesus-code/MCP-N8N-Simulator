@@ -25,13 +25,13 @@ The long-term goal is a local-first, MCP-centered workflow automation platform w
 ## v1.3 — workflow authoring and editor/runtime integration
 - [ ] Provide a local workflow editor and documented local API around the canonical contract.
 - [ ] Preserve IDs, branch labels, parameters and layout across editing, import and export.
-- [ ] Add run-trace inspection and per-node input/output/error views.
+- [x] Add a local execution dashboard with lifecycle state, checkpoint summary, and node trace inspection.\n- [ ] Add per-node input/output/error views with redaction and retention controls.
 - [ ] Add a prioritized capability/compatibility matrix for common n8n workflow patterns.
 
 ## v1.4 — reliability and security
 - [x] Add a private metadata-only execution lifecycle journal with atomic writes, file locking, optimistic version checks, and explicit interrupted-run marking.
-- [ ] Connect journal transitions to actual worker pause/resume/cancel/checkpoint APIs; the current journal does not signal or control a live worker.
-- [ ] Add durable execution states, cancellation, resumable checkpoints, retention controls and crash recovery.
+- [x] Connect journal state to cooperative local worker pause/resume/cancel signals and node-boundary checkpoint APIs.
+- [x] Add durable local checkpoints, explicit interrupted-run marking, and opt-in resume from a selected checkpoint.\n- [ ] Add checkpoint retention controls and multi-process worker leases.
 - [ ] Add a protected local credential provider; keep secrets out of workflow exports, logs and Git.
 - [ ] Add workflow versioning, migrations and repeatable regression fixtures.
 - [ ] Add package provenance, capability scopes, review records and isolated handling for custom nodes.
