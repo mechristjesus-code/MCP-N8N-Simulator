@@ -302,6 +302,69 @@
     panel.hidden = false;
     panel.textContent = JSON.stringify(result, null, 2);
   }
+  async function loadHistory(quiet = false) {
+    const button = $('refresh-history');
+    if (button) button.disabled = true;
+    if (!quiet) status('Loading recent local simulation history…');
+    try {
+      const response = await fetch('/api/history?limit=20', {
+        method: 'GET',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { 'Accept': 'application/json' }
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || 'History request failed');
+      const panel = $('history-panel');
+      const list = $('history-list');
+      list.replaceChildren();
+      panel.hidden = false;
+      if (!payload.runs.length) {
+        const empty = document.createElement('p');
+        empty.className = 'muted';
+        empty.textContent = 'No local simulation runs have been recorded yet.';
+        list.append(empty);
+      }
+      for (const run of payload.runs) {
+        const card = document.createElement('article');
+        card.className = 'history-run';
+        const heading = document.createElement('div');
+        heading.className = 'history-run-heading';
+        const title = document.createElement('strong');
+        title.textContent = (run.status || 'unknown').toUpperCase() + ' · ' + String(run.run_id || 'run').slice(0, 8);
+        const meta = document.createElement('span');
+        meta.textContent = String(run.steps || 0) + ' steps · ' + String(run.mode || 'simulation');
+        heading.append(title, meta);
+        const trace = document.createElement('ol');
+        trace.className = 'history-trace';
+        for (const item of (Array.isArray(run.trace) ? run.trace : [])) {
+          const entry = document.createElement('li');
+          const node = document.createElement('code');
+          node.textContent = String(item.node || 'unknown node');
+          const stateLabel = document.createElement('span');
+          stateLabel.textContent = String(item.state || 'unknown') +
+            (Number.isInteger(item.attempts) ? ' · attempts ' + item.attempts : '');
+          entry.append(node, stateLabel);
+          trace.append(entry);
+        }
+        card.append(heading, trace);
+        if (run.trace_truncated) {
+          const note = document.createElement('p');
+          note.className = 'muted';
+          note.textContent = 'Trace shortened to the first 100 node events.';
+          card.append(note);
+        }
+        list.append(card);
+      }
+      if (!quiet) status('Loaded ' + payload.count + ' recent local simulation run(s).', 'good');
+    } catch (error) {
+      if (!quiet) status('Could not load execution history: ' + error.message, 'error');
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+  $('refresh-history').addEventListener('click', () => loadHistory());
+  $('close-history').addEventListener('click', () => { $('history-panel').hidden = true; });
   $('validate-workflow').addEventListener('click', async () => {
     state.name = $('workflow-name').value.trim() || 'Untitled workflow';
     const button = $('validate-workflow');
@@ -327,6 +390,7 @@
       showRuntimeResult(result);
       const completed = result.status === 'completed';
       status(completed ? 'Offline simulation completed.' : 'Simulation did not complete: ' + (result.error || result.status), completed ? 'good' : 'error');
+      await loadHistory(true);
     } catch (error) {
       status('Offline simulation refused: ' + error.message, 'error');
     } finally {
