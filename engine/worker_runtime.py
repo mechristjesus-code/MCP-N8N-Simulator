@@ -374,8 +374,19 @@ class LocalWorkerManager:
         return self.journal.transition(execution_id, "cancelled", expected_version=record["version"])
 
     def recover_interrupted(self) -> list[dict]:
-        """Mark stale live records interrupted. Recovery never resumes automatically."""
-        return self.journal.recover_interrupted()
+        """Mark stale queued/running records interrupted; never resume automatically."""
+        recovered = self.journal.recover_interrupted()
+        with self._lock:
+            active = {key for key, value in self._workers.items() if value["thread"].is_alive()}
+        for record in self.journal.list():
+            if record["state"] == "queued" and record["id"] not in active:
+                started = self.journal.transition(record["id"], "running", expected_version=record["version"])
+                interrupted = self.journal.transition(
+                    record["id"], "interrupted", expected_version=started["version"],
+                    reason_code="PROCESS_RESTARTED",
+                )
+                recovered.append(interrupted)
+        return recovered
 
     def list_executions(self, limit: int = 50) -> list[dict]:
         records = self.journal.list(limit)

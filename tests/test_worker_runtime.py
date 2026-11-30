@@ -102,6 +102,26 @@ class LocalWorkerManagerTests(unittest.TestCase):
         self.manager.resume(record["id"])
         self.wait_state(record["id"], {"completed"})
 
+    def test_recovery_marks_stale_queued_records_interrupted(self):
+        record = self.journal.create("queued-after-restart")
+        checkpoint = {
+            "schema_version": 1,
+            "execution_id": record["id"],
+            "workflow": workflow(),
+            "input_data": None,
+            "max_steps": 500,
+            "queue": [["start", {}]],
+            "outputs": {},
+            "trace": [],
+            "scheduled": [],
+            "steps": 0,
+            "status": "queued",
+        }
+        self.manager._save_checkpoint(record["id"], checkpoint)
+        recovered = self.manager.recover_interrupted()
+        self.assertEqual(recovered[0]["state"], "interrupted")
+        self.assertEqual(recovered[0]["events"][-1]["reason_code"], "PROCESS_RESTARTED")
+
     def test_secret_bearing_workflows_are_rejected_before_checkpointing(self):
         unsafe = workflow()
         unsafe["nodes"][0]["params"]["api_token"] = "not-for-storage"
