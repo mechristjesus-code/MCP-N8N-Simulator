@@ -29,6 +29,8 @@ The long-term goal is a local-first, MCP-centered workflow automation platform w
 - [ ] Add a prioritized capability/compatibility matrix for common n8n workflow patterns.
 
 ## v1.4 — reliability and security
+- [x] Add a private metadata-only execution lifecycle journal with atomic writes, file locking, optimistic version checks, and explicit interrupted-run marking.
+- [ ] Connect journal transitions to actual worker pause/resume/cancel/checkpoint APIs; the current journal does not signal or control a live worker.
 - [ ] Add durable execution states, cancellation, resumable checkpoints, retention controls and crash recovery.
 - [ ] Add a protected local credential provider; keep secrets out of workflow exports, logs and Git.
 - [ ] Add workflow versioning, migrations and repeatable regression fixtures.
