@@ -7,7 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from .editor_api import MAX_REQUEST_BYTES, process_api_request
+from .editor_api import MAX_REQUEST_BYTES, process_api_history, process_api_request
 
 EDITOR_DIR = Path(__file__).resolve().parents[1] / "editor"
 ASSETS = {
@@ -114,6 +114,14 @@ def handler_factory(editor_dir: str | Path = EDITOR_DIR):
             self.wfile.write(body)
 
         def do_GET(self) -> None:
+            parsed = urlsplit(self.path)
+            if parsed.path == "/api/history":
+                if not self._valid_local_host() or not self._valid_origin():
+                    self.send_error(403, "Same-origin loopback request required")
+                    return
+                status, response = process_api_history(parsed.query)
+                self._send_json(status, response)
+                return
             self._serve(True)
 
         def do_HEAD(self) -> None:

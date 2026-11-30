@@ -10,7 +10,8 @@ import json
 from typing import Any
 
 from .canonical import validate_canonical
-from .simulator import WorkflowSafetyError, simulate_workflow
+from .simulator import WorkflowSafetyError, execution_history, simulate_workflow
+from urllib.parse import parse_qs
 
 MAX_REQUEST_BYTES = 1 * 1024 * 1024
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
@@ -63,3 +64,48 @@ def process_api_request(path: str, body: bytes) -> tuple[int, bytes]:
         return _json_response(422, {"status": "refused", "error": str(exc)})
     status = 200 if result.get("status") == "completed" else 422
     return _json_response(status, result)
+
+
+def process_api_history(query: str) -> tuple[int, bytes]:
+    """Return a bounded, payload-free summary of recent local simulation runs."""
+    try:
+        params = parse_qs(query, keep_blank_values=True, strict_parsing=False)
+    except ValueError:
+        return _json_response(400, {"error": "invalid history query"})
+    if set(params) - {"limit"} or len(params.get("limit", [])) > 1:
+        return _json_response(400, {"error": "history accepts only one optional limit"})
+    raw_limit = params.get("limit", ["20"])[0]
+    if not raw_limit.isascii() or not raw_limit.isdigit():
+        return _json_response(400, {"error": "limit must be an integer from 1 through 50"})
+    limit = int(raw_limit)
+    if not 1 <= limit <= 50:
+        return _json_response(400, {"error": "limit must be an integer from 1 through 50"})
+    try:
+        rows = execution_history(limit)
+    except (OSError, ValueError, RuntimeError):
+        return _json_response(500, {"error": "local execution history is unavailable"})
+    summaries = []
+    for row in reversed(rows):
+        if not isinstance(row, dict):
+            continue
+        raw_trace = row.get("trace", [])
+        trace = []
+        if isinstance(raw_trace, list):
+            for item in raw_trace[:100]:
+                if not isinstance(item, dict):
+                    continue
+                entry = {}
+                for key in ("node", "state", "attempts"):
+                    value = item.get(key)
+                    if isinstance(value, (str, int)) and not isinstance(value, bool):
+                        entry[key] = value
+                trace.append(entry)
+        summaries.append({
+            "run_id": row.get("run_id") if isinstance(row.get("run_id"), str) else "",
+            "status": row.get("status") if isinstance(row.get("status"), str) else "unknown",
+            "mode": row.get("mode") if isinstance(row.get("mode"), str) else "unknown",
+            "steps": row.get("steps") if isinstance(row.get("steps"), int) and not isinstance(row.get("steps"), bool) else 0,
+            "trace": trace,
+            "trace_truncated": isinstance(raw_trace, list) and len(raw_trace) > 100,
+        })
+    return _json_response(200, {"runs": summaries, "count": len(summaries), "limit": limit})

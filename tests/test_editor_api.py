@@ -4,7 +4,7 @@ import json
 import unittest
 from unittest.mock import patch
 
-from engine.editor_api import MAX_REQUEST_BYTES, process_api_request
+from engine.editor_api import MAX_REQUEST_BYTES, process_api_history, process_api_request
 
 
 WORKFLOW = {
@@ -65,6 +65,59 @@ class EditorApiTests(unittest.TestCase):
         self.assertEqual(status, 422)
         self.assertEqual(decode(body)["status"], "refused")
         self.assertNotIn("token-value", body.decode())
+
+
+    def test_history_returns_newest_first_without_payloads_or_outputs(self):
+        rows = [
+            {
+                "run_id": "older-run",
+                "status": "completed",
+                "mode": "simulation",
+                "steps": 1,
+                "outputs": {"secret": "must-not-leak"},
+                "trace": [{"node": "start", "state": "completed", "attempts": 1, "error": "private detail"}],
+            },
+            {
+                "run_id": "newer-run",
+                "status": "failed",
+                "mode": "simulation",
+                "steps": 2,
+                "outputs": {"payload": "must-not-leak"},
+                "trace": [{"node": "step-2", "state": "failed", "attempts": 1, "error": "private detail"}],
+            },
+        ]
+        with patch("engine.editor_api.execution_history", return_value=rows) as history:
+            status, body = process_api_history("limit=2")
+        self.assertEqual(status, 200)
+        result = decode(body)
+        self.assertEqual([run["run_id"] for run in result["runs"]], ["newer-run", "older-run"])
+        self.assertEqual(result["runs"][0]["trace"][0], {"node": "step-2", "state": "failed", "attempts": 1})
+        self.assertNotIn("outputs", body.decode())
+        self.assertNotIn("private detail", body.decode())
+        self.assertNotIn("must-not-leak", body.decode())
+        history.assert_called_once_with(2)
+
+    def test_history_rejects_invalid_or_ambiguous_limits(self):
+        for query in ("limit=0", "limit=51", "limit=nope", "limit=1&limit=2", "other=1"):
+            with self.subTest(query=query):
+                status, body = process_api_history(query)
+                self.assertEqual(status, 400)
+                self.assertIn("error", decode(body))
+
+    def test_history_caps_each_node_trace(self):
+        rows = [{
+            "run_id": "large-trace",
+            "status": "completed",
+            "mode": "simulation",
+            "steps": 101,
+            "trace": [{"node": f"node-{i}", "state": "completed"} for i in range(101)],
+        }]
+        with patch("engine.editor_api.execution_history", return_value=rows):
+            status, body = process_api_history("limit=1")
+        self.assertEqual(status, 200)
+        run = decode(body)["runs"][0]
+        self.assertEqual(len(run["trace"]), 100)
+        self.assertTrue(run["trace_truncated"])
 
 
 if __name__ == "__main__":

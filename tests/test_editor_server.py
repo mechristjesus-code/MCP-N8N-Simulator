@@ -8,6 +8,7 @@ import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from unittest.mock import patch
 
 from engine.editor_server import handler_factory, resolve_asset_path, validate_bind_host
 
@@ -102,6 +103,31 @@ class OfflineEditorServerTests(unittest.TestCase):
         with self.assertRaises(urllib.error.HTTPError) as caught:
             urllib.request.urlopen(request, timeout=3)
         self.assertEqual(caught.exception.code, 404)
+
+
+    def test_read_only_history_route_is_same_origin_and_json(self):
+        payload = b'{"runs":[{"run_id":"test-run","status":"completed","trace":[{"node":"start","state":"completed"}]}],"count":1,"limit":20}'
+        with patch("engine.editor_server.process_api_history", return_value=(200, payload)) as history:
+            request = urllib.request.Request(
+                self.origin + "/api/history?limit=20",
+                headers={"Origin": self.origin, "Accept": "application/json"},
+                method="GET",
+            )
+            with urllib.request.urlopen(request, timeout=3) as response:
+                self.assertEqual(response.status, 200)
+                self.assertIn("application/json", response.headers["Content-Type"])
+                self.assertEqual(json.loads(response.read().decode())["count"], 1)
+            history.assert_called_once_with("limit=20")
+
+    def test_history_route_rejects_foreign_origin(self):
+        request = urllib.request.Request(
+            self.origin + "/api/history",
+            headers={"Origin": "http://example.com"},
+            method="GET",
+        )
+        with self.assertRaises(urllib.error.HTTPError) as caught:
+            urllib.request.urlopen(request, timeout=3)
+        self.assertEqual(caught.exception.code, 403)
 
 
 if __name__ == "__main__":
